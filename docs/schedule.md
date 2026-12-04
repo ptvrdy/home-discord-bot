@@ -26,7 +26,7 @@ same one edited in place. It shows:
 Run **`/refresh_this_week`** any time to rebuild it immediately instead of waiting
 for the next morning — handy right after setup, or after adding/removing a calendar.
 If a calendar can't be reached (not shared yet, bad ID), the embed still posts with
-an error field instead of failing silently — pair it with `/check_calendar_setup`
+an error field instead of failing silently — pair it with `/check_setup`
 to pin down which calendar needs attention. Confirming a `/task` or `/week` proposal
 also triggers an immediate refresh, so newly-booked events show up right away.
 

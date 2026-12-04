@@ -3,7 +3,7 @@
 - /put_away - turn items crossed off in OurGroceries into pantry stock
 - #pantry channel (or /pantry) - plain-English updates: "used 4 eggs"
 - /what_can_i_make - recipes ranked by what's in stock
-- /in_stock, /pantry_fix, /sync_tj_catalog
+- /pantry with nothing typed shows what's in stock; /pantry_fix, /sync_tj_catalog
 - Background: monthly TJ's catalog sync (1st, 4am), evening "looks like you
   shopped" check (7pm), morning use-soon nudges (9am), weekly recall check.
 
@@ -846,7 +846,7 @@ class Pantry(commands.Cog):
         await refresh_this_week_if_stale(self.bot)
         set_state(UPKEEP_STATE_KEY, datetime.now(HOUSEHOLD_TZ).isoformat())
 
-    # --- /pantry_status ---
+    # --- /check_setup's pantry section ---
 
     async def _status_checks(self) -> tuple[list[Check], str | None]:
         now = datetime.now(HOUSEHOLD_TZ).replace(tzinfo=None)
@@ -959,11 +959,10 @@ class Pantry(commands.Cog):
             "on, but can't read Rosie's catalog — check `ROSIE_DATA_DIR` / `ROSIE_DB_FILE` in grocy/.env",
         )
 
-    @app_commands.command(name="pantry_status", description="Check that every part of the pantry is working")
-    async def pantry_status(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True, thinking=True)
+    async def status_embed(self) -> discord.Embed:
+        """/check_setup's pantry section: is every part of the pantry working?"""
         checks, numbers = await self._status_checks()
-        await interaction.followup.send(embed=build_status_embed(checks, numbers), ephemeral=True)
+        return build_status_embed(checks, numbers)
 
     @adopt_scanned_task.before_loop
     async def before_adopt_scanned(self):
@@ -1321,11 +1320,17 @@ class Pantry(commands.Cog):
                 await message.reply(content, mention_author=False)
         await refresh_this_week_if_stale(self.bot)
 
-    @app_commands.command(name="pantry", description='Update the pantry in plain English, e.g. "used 4 eggs, finished the milk"')
-    @app_commands.describe(update="What happened - used, finished, bought, tossed, froze...")
-    async def pantry_command(self, interaction: discord.Interaction, update: str):
+    @app_commands.command(
+        name="pantry",
+        description="See what's in stock - or update it in plain English, e.g. 'used 4 eggs, finished the milk'",
+    )
+    @app_commands.describe(update="Optional: what happened - used, finished, bought, tossed, froze... Leave blank to see what's in stock")
+    async def pantry_command(self, interaction: discord.Interaction, update: str | None = None):
         if not grocy_configured():
             await interaction.response.send_message(NOT_CONFIGURED_MESSAGE, ephemeral=True)
+            return
+        if not (update and update.strip()):
+            await self.show_stock(interaction)
             return
         await interaction.response.defer(thinking=True)
         try:
@@ -1368,11 +1373,8 @@ class Pantry(commands.Cog):
         text = (await order_file.read()).decode("utf-8", errors="replace")
         await send_order_import(interaction, text, store)
 
-    @app_commands.command(name="in_stock", description="See what's in the pantry")
-    async def in_stock(self, interaction: discord.Interaction):
-        if not grocy_configured():
-            await interaction.response.send_message(NOT_CONFIGURED_MESSAGE, ephemeral=True)
-            return
+    async def show_stock(self, interaction: discord.Interaction):
+        """What's in stock, plus anything to use soon - shown only to whoever asked."""
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             async with Grocy() as grocy:

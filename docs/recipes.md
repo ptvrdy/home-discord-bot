@@ -4,7 +4,7 @@ How importing, tagging, reviewing and shopping from recipes works. For a quick o
 
 ## Recipe commands
 
-- **`/recipe <url>`** — imports a recipe.
+- **`/recipe [url]`** — imports a recipe.
   - Scrapes title, ingredients, instructions, prep/cook/total time, servings, and
     image via [`recipe-scrapers`](https://github.com/hhursev/recipe-scrapers) for
     most sites. NYT Cooking gets a fallback scraper
@@ -24,7 +24,7 @@ How importing, tagging, reviewing and shopping from recipes works. For a quick o
     thread instead of creating a duplicate.
   - Posts a numbered-step instructions embed as a separate follow-up message
     (4,096-character room, vs. 1,024 on a card field).
-- **`/manual_recipe`** — for a recipe with no source at all (a handwritten card, a
+- **`/recipe` with no link** — for a recipe with no source at all (a handwritten card, a
   friend's text message). Same hand-entry modal as `/recipe`'s fallback, minus the
   URL requirement — the "Source" field is free text (e.g. "Handwritten from
   Sarah") instead of a required link. Internally stored with an empty
@@ -104,7 +104,7 @@ How importing, tagging, reviewing and shopping from recipes works. For a quick o
 - **`/grocery_list`** — pick one of your OurGroceries lists and see what's
   currently on it (and how many items are already crossed off), without
   leaving Discord.
-- **`/check_setup`** — compares every tag in `config/discord_tags.py` against
+- **`/check_setup`** (its recipe-forum section) — compares every tag in `config/discord_tags.py` against
   what's actually configured on the recipe forum channel and reports exact
   matches, near-matches (e.g. an invisible emoji variation-selector mismatch —
   the kind of bug that silently drops a tag with no error anywhere), and tags

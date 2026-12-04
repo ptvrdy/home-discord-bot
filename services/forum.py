@@ -134,7 +134,9 @@ def get_matching_tags(
         tag_info = DISCORD_TAGS.get(tag_key)
 
         if tag_info is None:
-            print(f"Unknown tag: {tag_key}")
+            # Expected for a retired tag (e.g. "vegetarian") still stored on an
+            # older recipe, so not a warning - just skipped.
+            logger.info("Skipping tag %r: it isn't in config/discord_tags.py", tag_key)
             continue
 
         discord_tag_keys.append(tag_key)

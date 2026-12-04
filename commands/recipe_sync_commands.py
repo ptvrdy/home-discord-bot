@@ -303,21 +303,83 @@ class RebuildJournalsButton(discord.ui.Button):
             await interaction.followup.send(chunk, ephemeral=True)
 
 
+def plan_source_fixes() -> list[tuple[dict, SourceFix]]:
+    """Every recipe whose source label needs fixing, with its fix."""
+    return [
+        (row, fix)
+        for row in get_recipe_sources()
+        if (fix := plan_source_fix(row["source_url"], row["source_name"]))
+    ]
+
+
+def unknown_site_lines() -> list[str]:
+    """Report lines for sites Rosie has no name for yet (empty if none)."""
+    unknown = unlabelled_sites(get_recipe_sources())
+    if not unknown:
+        return []
+    lines = ["\n**Sites Rosie has no name for yet** (names can be added in services/scraper.py):"]
+    lines += [f"• {site} — {', '.join(titles)}" for site, titles in unknown.items()]
+    return lines
+
+
+class LabelSourcesButton(discord.ui.Button):
+    """Label recipes by where they came from (e.g. YouTube) and refresh their
+    cards. Was the /fix_sources command."""
+
+    def __init__(self, plans: list[tuple[dict, SourceFix]]):
+        count = min(len(plans), FIX_SOURCES_BATCH)
+        super().__init__(label=f"🏷️ Label {count} source{'s' if count != 1 else ''}", style=discord.ButtonStyle.primary)
+        self.plans = plans
+
+    async def callback(self, interaction: discord.Interaction):
+        if getattr(self.view, "label_claimed", False):
+            await interaction.response.send_message("⏳ Already on it.", ephemeral=True)
+            return
+        self.view.label_claimed = True
+        await interaction.response.defer()
+
+        lines = [f"🏷️ Updated {min(len(self.plans), FIX_SOURCES_BATCH)} of {len(self.plans)} recipes:"]
+        for row, fix in self.plans[:FIX_SOURCES_BATCH]:
+            thread = interaction.client.get_channel(row["discord_thread_id"])
+            if thread is None:
+                try:
+                    thread = await interaction.client.fetch_channel(row["discord_thread_id"])
+                except discord.HTTPException:
+                    lines.append(f"• {row['title']} — ❌ its post wasn't found in the forum")
+                    continue
+            try:
+                lines.append(await apply_source_fix(thread, row, fix))
+            except Exception as error:
+                logger.exception("Couldn't update the source on %r", row["title"])
+                lines.append(f"• <#{thread.id}> — ❌ couldn't update the card ({error}); left as it was")
+        if len(self.plans) > FIX_SOURCES_BATCH:
+            lines.append(f"_{len(self.plans) - FIX_SOURCES_BATCH} more — run /check_recipes again for the rest._")
+
+        chunks = chunk_lines(lines)
+        await interaction.edit_original_response(content=chunks[0], view=None)
+        for chunk in chunks[1:]:
+            await interaction.followup.send(chunk, ephemeral=True)
+
+
 class ReimportView(discord.ui.View):
     """The /check_recipes buttons: re-import posts the database is missing,
-    restore deleted review journals, and/or forget recipes whose post is gone."""
+    restore deleted review journals, label recipe sources, and/or forget
+    recipes whose post is gone."""
 
     def __init__(
         self,
         thread_ids: list[int],
         forgettable: list[dict] | None = None,
         missing_journals: list[dict] | None = None,
+        source_plans: list[tuple[dict, SourceFix]] | None = None,
     ):
         super().__init__(timeout=900)
         if thread_ids:
             self.add_item(ReimportButton(thread_ids))
         if missing_journals:
             self.add_item(RebuildJournalsButton(missing_journals))
+        if source_plans:
+            self.add_item(LabelSourcesButton(source_plans))
         if forgettable:
             self.add_item(ForgetButton(forgettable))
 
@@ -330,7 +392,7 @@ class RecipeSync(commands.Cog):
 
     @app_commands.command(
         name="check_recipes",
-        description="Compare the recipe forum with Rosie's database and fix posts it's missing",
+        description="Check the recipe forum against Rosie's database and repair anything that's off",
     )
     async def check_recipes(self, interaction: discord.Interaction):
         forum = self.bot.get_channel(self.recipe_forum_id) if self.recipe_forum_id else None
@@ -344,11 +406,12 @@ class RecipeSync(commands.Cog):
         missing_in_db, missing_in_forum = find_mismatches({thread_id: thread.name for thread_id, thread in threads.items()}, rows)
 
         missing_journals = await find_missing_journals(threads)
+        source_plans = plan_source_fixes()
+        unknown_sites = unknown_site_lines()
 
-        if not missing_in_db and not missing_in_forum and not missing_journals:
-            await interaction.followup.send(
-                f"✅ All {len(threads)} recipe posts match the database.", ephemeral=True
-            )
+        if not missing_in_db and not missing_in_forum and not missing_journals and not source_plans:
+            for chunk in chunk_lines([f"✅ All {len(threads)} recipe posts match the database."] + unknown_sites):
+                await interaction.followup.send(chunk, ephemeral=True)
             return
 
         lines = [f"📋 {len(threads)} posts in the forum, {len(rows)} recipes in the database."]
@@ -369,59 +432,23 @@ class RecipeSync(commands.Cog):
             )
             lines += [f"• <#{row['discord_thread_id']}>" for row in missing_journals]
 
+        if source_plans:
+            lines.append(
+                f"\n**Recipes whose source isn't labelled ({len(source_plans)})** — "
+                "e.g. a YouTube link whose card says \"the original recipe\":"
+            )
+            lines += [f"• <#{row['discord_thread_id']}> → {fix.source_name or 'link restored'}" for row, fix in source_plans]
+        lines += unknown_sites
+
         chunks = chunk_lines(lines)
-        view = ReimportView([thread_id for thread_id, _ in missing_in_db], missing_in_forum, missing_journals)
+        view = ReimportView(
+            [thread_id for thread_id, _ in missing_in_db], missing_in_forum, missing_journals, source_plans
+        )
         for index, chunk in enumerate(chunks):
             if view and index == len(chunks) - 1:
                 await interaction.followup.send(chunk, view=view, ephemeral=True)
             else:
                 await interaction.followup.send(chunk, ephemeral=True)
-
-
-    @app_commands.command(
-        name="fix_sources",
-        description="Label recipes by where they came from (e.g. YouTube) and refresh their cards",
-    )
-    async def fix_sources(self, interaction: discord.Interaction):
-        forum = self.bot.get_channel(self.recipe_forum_id) if self.recipe_forum_id else None
-        if not isinstance(forum, discord.ForumChannel):
-            await interaction.response.send_message("❌ The recipe forum isn't configured (`RECIPE_FORUM_ID`).", ephemeral=True)
-            return
-        await interaction.response.defer(ephemeral=True, thinking=True)
-
-        sources = get_recipe_sources()
-        plans = [
-            (row, fix)
-            for row in sources
-            if (fix := plan_source_fix(row["source_url"], row["source_name"]))
-        ]
-        unknown = unlabelled_sites(sources)
-        unknown_lines = []
-        if unknown:
-            unknown_lines = ["\n**Sites Rosie has no name for yet** (tell me which to add):"]
-            unknown_lines += [f"• {site} — {', '.join(titles)}" for site, titles in unknown.items()]
-        if not plans:
-            for chunk in chunk_lines(["✅ Every recipe's source is already labelled."] + unknown_lines):
-                await interaction.followup.send(chunk, ephemeral=True)
-            return
-
-        threads = await forum_threads(forum)
-        lines = [f"🏷️ Updated {min(len(plans), FIX_SOURCES_BATCH)} of {len(plans)} recipes:"]
-        for row, fix in plans[:FIX_SOURCES_BATCH]:
-            thread = threads.get(row["discord_thread_id"])
-            if thread is None:
-                lines.append(f"• {row['title']} — ❌ its post wasn't found in the forum")
-                continue
-            try:
-                lines.append(await apply_source_fix(thread, row, fix))
-            except Exception as error:
-                logger.exception("Couldn't update the source on %r", row["title"])
-                lines.append(f"• <#{thread.id}> — ❌ couldn't update the card ({error}); left as it was")
-
-        if len(plans) > FIX_SOURCES_BATCH:
-            lines.append(f"\n_{len(plans) - FIX_SOURCES_BATCH} more — run /fix_sources again for the rest._")
-        for chunk in chunk_lines(lines + unknown_lines):
-            await interaction.followup.send(chunk, ephemeral=True)
 
 
 async def setup(bot):

@@ -1,4 +1,4 @@
-"""Pieces of /pantry_status - one line per moving part of the pantry, so
+"""Pieces of /check_setup's pantry report - one line per moving part of the pantry, so
 something broken on the home server shows up in Discord without reading
 logs. Pure helpers here (ages, backup lookups, the embed); the checks that
 call Grocy/OurGroceries/Discord live in commands/pantry_commands.py."""

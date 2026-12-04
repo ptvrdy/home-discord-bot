@@ -1,4 +1,4 @@
-"""Builds the embed /want posts for a "buy for the house" link. No Discord
+"""Builds the embed /wishlist posts for a "buy for the house" link. No Discord
 API calls or database access here - just data in, a discord.Embed out."""
 
 import discord

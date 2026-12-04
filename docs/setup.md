@@ -103,7 +103,7 @@ requirement to have all of them set up before the bot is useful.
    DISCORD_CALENDAR_ID=def456@group.calendar.google.com
    ```
    All 4 are optional and independent — set however many are ready. Run
-   `/check_calendar_setup` afterward to confirm the bot can actually reach each one
+   `/check_setup` afterward to confirm the bot can actually reach each one
    (a calendar that hasn't been shared yet, or a typo'd ID, shows up there instead of
    failing silently later).
 

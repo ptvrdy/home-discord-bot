@@ -165,7 +165,7 @@ class RecipeEmbedTests(unittest.TestCase):
         self.assertIn("/task", fields["📅 Schedule"])
         self.assertIn("/week", fields["📅 Schedule"])
         self.assertIn("/refresh_this_week", fields["📅 Schedule"])
-        self.assertIn("/check_calendar_setup", fields["⚙️ Admin"])
+        self.assertIn("/check_setup", fields["⚙️ Admin"])
         self.assertLessEqual(
             sum(len(name) + len(value) for name, value in fields.items()), 6000
         )

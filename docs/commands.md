@@ -8,8 +8,7 @@ from `#general` or anywhere else.
 
 | Command | What it does |
 |---|---|
-| `/recipe <url>` | Imports a recipe from the web, or opens a hand-entry modal for TikTok links / anything that can't be scraped. Checks for an existing import by URL first. |
-| `/manual_recipe` | Add a recipe with no source at all — a handwritten card, a friend's text, etc. Same two-step hand-entry flow as `/recipe`'s fallback, minus the URL requirement. |
+| `/recipe [url]` | Imports a recipe from the web, or opens a hand-entry modal for TikTok links / anything that can't be scraped. Checks for an existing import by URL first. Leave the link blank to type in a recipe with no source at all (a handwritten card, a friend's text): same two-step form, with a free-text Source box. Paste a link there and it's saved as a real link, named for its site. |
 
 ## 🏷️ Organize & Fix
 
@@ -56,8 +55,7 @@ from `#general` or anywhere else.
 
 | Command | What it does |
 |---|---|
-| `/want <url>` | Add a link to the house wishlist — pulls the title, image, and price from the page when available and posts it as a card. React ✅ once it's bought to mark it off (anyone can). |
-| `/wishlist` | See everything still on the wishlist, oldest first. |
+| `/wishlist [url]` | See everything still on the house wishlist. Give a link to add it: pulls the title, image, and price from the page when available and posts it as a card. React ✅ once it's bought to mark it off (anyone can). |
 
 ## 🍽️ Meal Plan
 
@@ -76,12 +74,10 @@ and how long they keep.
 |---|---|
 | `/put_away [list_name]` | Shows everything crossed off on your grocery-store lists since the last put-away (one message per store; CVS, Marshalls etc. are ignored), pre-checked. Uncheck anything you didn't actually buy, then **Put Away** adds one of each to the pantry, recorded at that store. Trader Joe's items get TJ's price and catalog match; other stores' items get their section and shelf life from the name. Undo button included. Rosie also offers this in #nudges at 7pm whenever new items have been crossed off. |
 | `/import_order [store] [order_file]` | Add a delivery order to the pantry. Paste the order page's text into the box (or attach it as a `.txt` file if it's over 4,000 characters). Rosie reads each item's name, unit price and quantity, trims the name ("Fleischmann's RapidRise Yeast - 0.25oz/3ct: Gluten-Free" → "Fleischmann's RapidRise Yeast"), matches it to an existing pantry item when it's clearly the same thing, and shows a checklist. Uncheck what didn't arrive, then **Add to Pantry** records everything at that store (default Target) with the price paid. Substitutions are noted, and only the item you actually got is added. New items get their section, location and shelf life from the name: "Frozen" goes to the Freezer. Undo included. |
-| `/pantry <update>` | Update the pantry in plain English: *used 4 eggs*, *finished the milk*, *bought bananas and 2 avocados*, *the spinach went bad*, *froze the chicken*, *used some butter* (marks it opened). Typing the same thing in the #pantry channel works too. When something runs out you get a one-tap "add to the list" button; ambiguous items get "did you mean?" buttons, and Rosie remembers your answer. |
+| `/pantry [update]` | Leave blank to see what's in the pantry right now, plus anything to use soon (only you see it). Type an update in plain English to change it: "used 4 eggs, finished the milk". Same as typing in #pantry. |
 | `/what_can_i_make [tag]` | Ranks your recipes by how much of each is already in stock (pantry staples like salt and oil are assumed), with a boost for recipes that use something about to expire. |
-| `/in_stock` | What's in the pantry right now, plus anything to use soon. |
 | `/restock [item] [minimum] [store]` | Have Rosie add an item to a shopping list automatically when you have fewer than the minimum, e.g. `/restock Egg 4`. It goes on its usual store's list if you set one (`/restock Milk 1 store: Farmers Market`), otherwise your `PANTRY_LIST_NAME` list. She does it once per dip, skips items already on a list, and posts a note in #pantry. Use `0` to stop, or leave everything empty to see what's set. |
 | `/pantry_fix <product> <tj_item>` | Point a pantry item at a different Trader Joe's product when the automatic match was wrong (updates its photo and price). |
-| `/pantry_status` | One private message showing whether each part of the pantry works: Grocy (version, API key), the Trader Joe's barcode plugin (it does a real test lookup), the catalog's age and store, Rosie's 10-minute pantry check, Rosie's and Grocy's backups, OurGroceries, and the pantry channels. Plus quick counts. Try this first if something seems off on the server. |
 | `/sync_tj_catalog` | Refresh Rosie's copy of the Trader Joe's catalog now. Runs automatically on the 1st of each month and posts a summary (with "back at TJ's" for seasonal items you've bought before) in #nudges. |
 
 Also automatic: `/review` → Made offers to use up the recipe's in-stock ingredients;
@@ -121,10 +117,8 @@ real @-mention that pings them; otherwise it just prints their name.
 
 | Command | What it does |
 |---|---|
-| `/check_setup` | Compares every configured tag against what's actually on the recipe forum channel and reports mismatches or missing tags. |
-| `/check_recipes` | Compares every post in the recipe forum (archived ones too) with the database. Lists posts the database is missing (invisible to search, `/suggest_recipe`, `/review`, `/what_can_i_make`) and database recipes whose post was deleted. **Re-import** saves the missing ones: re-scraped from the original link when it still works (keeping any `/fix` rename and the post's status), otherwise rebuilt from the post's card and instructions. It also finds recipes whose review journal message was deleted from the post (the reviews stay saved) and **Rebuild** reposts it from them. **Forget** removes database recipes whose post was deleted (with their tags and reviews) - it backs the database up first and re-checks each post is really gone. |
-| `/fix_sources` | Labels recipes by where they came from: a saved YouTube (or TikTok) link with no site name now says **From YouTube**, and a link that was stuck in the name slot is moved to the link. Refreshes each recipe's card (reopening and re-archiving an archived post). Never overwrites a name someone chose ("Hand-entered", "Handwritten from Sarah"). Up to 25 per run; safe to re-run. Ends with a list of sites Rosie has no name for yet. |
-| `/check_calendar_setup` | Verifies the Google service account can reach each configured calendar (i.e. it's actually been shared), and reports the calendar name or the error for each. |
+| `/check_setup` | One health check for everything that needs configuring, shown only to you: every configured tag against the recipe forum (mismatches or missing tags), whether the Google service account can reach each calendar, and every part of the pantry: Grocy (version, API key), the Trader Joe's barcode plugin (a real test lookup), the catalog's age, Rosie's pantry check, both backups, OurGroceries and the pantry channels. One broken area still shows the others. Try this first if something seems off. |
+| `/check_recipes` | Compares every post in the recipe forum (archived ones too) with the database. Lists posts the database is missing (invisible to search, `/suggest_recipe`, `/review`, `/what_can_i_make`) and database recipes whose post was deleted. **Re-import** saves the missing ones: re-scraped from the original link when it still works (keeping any `/fix` rename and the post's status), otherwise rebuilt from the post's card and instructions. It also finds recipes whose review journal message was deleted from the post (the reviews stay saved) and **Rebuild** reposts it from them. **Forget** removes database recipes whose post was deleted (with their tags and reviews) - it backs the database up first and re-checks each post is really gone. **Label sources** gives recipes a site name (a YouTube link whose card said "the original recipe" now says **From YouTube**) and refreshes their cards, never overwriting a name someone chose; it also lists sites Rosie has no name for yet. Up to 25 per click for each button. |
 | `/backup_now` | Manually back up the database right now instead of waiting for the automatic daily 3am backup. Keeps the most recent 14 backups in `data/backups/`, pruning older ones. |
 
 ---

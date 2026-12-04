@@ -2,7 +2,7 @@
 from - so a YouTube recipe's card says "From **YouTube**" like an NYT one says
 "From **New York Times Cooking**".
 
-Used both when a recipe is added by hand and by /fix_sources, which repairs the
+Used both when a recipe is added by hand and by /check_recipes' Label sources button, which repairs the
 recipes saved before this existed. Pure logic only: no Discord, no database.
 """
 
@@ -27,7 +27,7 @@ def plan_source_fix(source_url: str | None, source_name: str | None) -> SourceFi
     Two cases, and nothing else - a name someone chose on purpose ("Hand-entered",
     "Handwritten from Sarah", an existing "TikTok") is never overwritten:
 
-    * a link was typed into the NAME slot (the /manual_recipe "Source" box used
+    * a link was typed into the NAME slot (the no-link /recipe form's "Source" box used
       to accept anything), so the card read "From **https://youtu...**": the link
       moves to where it belongs and the name becomes the site's;
     * a link is saved but no name, so the card read "From **the original recipe**".

@@ -27,7 +27,7 @@ class ParseWishlistMetadataTests(unittest.TestCase):
     def test_fallback_title_is_never_the_full_raw_url(self):
         # A long tracking-parameter URL (like a real-world Etsy search-result
         # link) must not become the embed title as-is - Discord rejects
-        # embed titles over 256 characters, which left /want hanging forever
+        # embed titles over 256 characters, which left /want (now /wishlist) hanging forever
         # with no error surfaced.
         long_url = (
             "https://www.etsy.com/listing/4427242551/modern-perpetual-wall-calendar-1970s"

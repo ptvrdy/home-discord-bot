@@ -1,4 +1,4 @@
-"""Generic Open Graph / <title> metadata scraper for /want links - things to
+"""Generic Open Graph / <title> metadata scraper for /wishlist links - things to
 buy for the house. Unlike recipes, these can point at any retailer, so
 there's no site-specific recipe-scrapers library to lean on. Best-effort
 only: every field falls back gracefully since not every site sets OG tags,
@@ -64,7 +64,7 @@ def parse_wishlist_metadata(html: str, url: str) -> dict:
 def scrape_wishlist_link(url: str) -> dict:
     """Fetch a product page and pull whatever title/image/price metadata is
     available. Always returns a dict - falls back to a short site-derived
-    title if the page can't be fetched or parsed at all, so /want can still
+    title if the page can't be fetched or parsed at all, so /wishlist can still
     post something useful."""
     try:
         response = httpx.get(

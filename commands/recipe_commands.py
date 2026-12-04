@@ -50,7 +50,7 @@ from services.grocery_list import (
     remove_items,
 )
 from services.image_check import ImageFetchError, prepare_recipe_image
-from services.journal import build_journal_embed
+from services.journal import JOURNAL_TITLE, build_journal_embed
 from services.recipe_tags import generate_recipe_tags
 from services.recipe_sources import looks_like_url
 from services.scraper import get_source_name, scrape_recipe
@@ -149,8 +149,33 @@ async def sync_journal_message(thread: discord.Thread) -> None:
         except discord.NotFound:
             pass  # the message was deleted; fall through and repost it
 
+    stray = await find_stray_journal(thread)
+    if stray is not None:
+        await stray.edit(embed=embed)
+        set_journal_message_id(thread.id, stray.id)
+        return
+
     message = await thread.send(embed=embed)
     set_journal_message_id(thread.id, message.id)
+
+
+JOURNAL_SEARCH_LIMIT = 50  # journals sit near the top of a post; don't page through a long chat
+
+
+async def find_stray_journal(thread: discord.Thread) -> discord.Message | None:
+    """A journal message Rosie posted in this thread that the database lost
+    track of - e.g. the empty "No entries yet" one left behind when a review
+    was dropped for a recipe missing from the database. Reusing it means a
+    redone review fills that message in instead of adding a second journal.
+    Returns the newest one found, or None."""
+    me = thread.guild.me if thread.guild else None
+    found = None
+    async for message in thread.history(limit=JOURNAL_SEARCH_LIMIT, oldest_first=True):
+        if me is not None and message.author.id != me.id:
+            continue
+        if any(embed.title == JOURNAL_TITLE for embed in message.embeds):
+            found = message
+    return found
 
 
 class RecipeReviewModal(discord.ui.Modal):
@@ -382,7 +407,7 @@ class ManualRecipeModal(discord.ui.Modal, title="Add a Recipe · Details"):
 
 class NoLinkRecipeModal(discord.ui.Modal, title="Add a Recipe · Details"):
     """For recipes with no source at all - a handwritten card, a friend's
-    text message, etc. - via /manual_recipe. Distinct from ManualRecipeModal
+    text message, etc. - via /recipe with no link. Distinct from ManualRecipeModal
     (used for TikTok links and failed-scrape fallback), which requires a
     real source URL; this one takes an optional free-text attribution
     instead. source_url is stored as "" rather than a real link - the DB
@@ -1100,13 +1125,22 @@ class Recipe(commands.Cog):
 
     @app_commands.command(
         name="recipe",
-        description="Import a recipe from a URL"
+        description="Import a recipe from a link - or leave it blank to type one in by hand",
+    )
+    @app_commands.describe(
+        url="Optional: the recipe's page or video. Leave blank for a recipe with no link (e.g. handwritten)"
     )
     async def recipe(
         self,
         interaction: discord.Interaction,
-        url: str
+        url: str | None = None,
     ):
+        url = (url or "").strip()
+        if not url:
+            # No link at all: a handwritten card, a friend's text, etc.
+            await interaction.response.send_modal(NoLinkRecipeModal(self))
+            return
+
         existing = get_recipe_by_url(url)
         if existing:
             await interaction.response.send_message(
@@ -1126,9 +1160,10 @@ class Recipe(commands.Cog):
             # Downloading and parsing the page takes seconds; off the event
             # loop so every other command keeps answering meanwhile.
             recipe = await asyncio.to_thread(scrape_recipe, url)
-        except Exception as e:
-            print(type(e))
-            print(e)
+        except Exception as error:
+            # Shows in the server's journal, so a site that starts blocking
+            # imports (like NYT's gzip change) can be diagnosed afterwards.
+            logger.warning("Couldn't import %s: %s: %s", url, type(error).__name__, error)
 
             await interaction.followup.send(
                 "❌ I couldn't automatically import that recipe — the website may be "
@@ -1138,13 +1173,6 @@ class Recipe(commands.Cog):
             return
 
         await self.publish_recipe(interaction, recipe)
-
-    @app_commands.command(
-        name="manual_recipe",
-        description="Add a recipe with no source link, e.g. a handwritten recipe",
-    )
-    async def manual_recipe(self, interaction: discord.Interaction):
-        await interaction.response.send_modal(NoLinkRecipeModal(self))
 
     @app_commands.command(
         name="suggest_recipe",
@@ -1449,33 +1477,15 @@ class Recipe(commands.Cog):
         else:
             await interaction.response.send_modal(FixRecipeModal(self, channel, current))
 
-    @app_commands.command(
-        name="check_setup",
-        description="Verify every configured tag actually matches a tag on the recipe forum",
-    )
-    async def check_setup(self, interaction: discord.Interaction):
-        guild = interaction.guild
-        if guild is None:
-            await interaction.response.send_message(
-                "❌ This command can only be used in a server.",
-                ephemeral=True,
-            )
-            return
-
+    def tag_check_lines(self) -> list[str]:
+        """/check_setup's recipe-forum section: does every configured tag match
+        a tag on the forum?"""
         if self.recipe_forum_id is None:
-            await interaction.response.send_message(
-                "❌ Recipe forum is not configured.",
-                ephemeral=True,
-            )
-            return
+            return ["❌ Recipe forum is not configured (`RECIPE_FORUM_ID`)."]
 
-        channel = guild.get_channel(self.recipe_forum_id)
+        channel = self.bot.get_channel(self.recipe_forum_id)
         if not isinstance(channel, discord.ForumChannel):
-            await interaction.response.send_message(
-                "❌ Recipe channel is not a forum channel.",
-                ephemeral=True,
-            )
-            return
+            return ["❌ Recipe channel is not a forum channel."]
 
         result = diagnose_tags([forum_tag_label(tag) for tag in channel.available_tags])
 
@@ -1495,7 +1505,7 @@ class Recipe(commands.Cog):
             )
             lines += [f"  • {name}" for name in result["missing"]]
 
-        await interaction.response.send_message("\n".join(lines), ephemeral=True)
+        return lines
 
     @app_commands.command(
         name="help",

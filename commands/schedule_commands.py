@@ -667,6 +667,24 @@ async def collect_open_tasks(bot, rows: list[dict]) -> list[dict]:
     return tasks
 
 
+def calendar_check_lines() -> list[str]:
+    """/check_setup's calendar section: can the Google service account reach
+    each configured calendar? Blocking (Google API calls) - run in a thread."""
+    if not get_configured_calendars():
+        return [
+            "❌ No calendars configured — set PERSONAL_CALENDAR_ID, PARTNER_CALENDAR_ID, "
+            "FAMILY_CALENDAR_ID, and/or DISCORD_CALENDAR_ID in .env."
+        ]
+    try:
+        results = check_calendar_access()
+    except Exception as error:
+        return [f"❌ I couldn't load the service account credentials: {error}"]
+    return [
+        f"✅ {label}: **{result['summary']}**" if result["ok"] else f"❌ {label}: {result['error']}"
+        for label, result in results.items()
+    ]
+
+
 class Schedule(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -808,41 +826,6 @@ class Schedule(commands.Cog):
             return
 
         await interaction.followup.send("✅ #this-week refreshed.", ephemeral=True)
-
-    @app_commands.command(
-        name="check_calendar_setup",
-        description="Verify the bot's Google service account can reach each configured calendar",
-    )
-    async def check_calendar_setup(self, interaction: discord.Interaction):
-        configured = get_configured_calendars()
-        if not configured:
-            await interaction.response.send_message(
-                "❌ No calendars configured — set PERSONAL_CALENDAR_ID, "
-                "PARTNER_CALENDAR_ID, FAMILY_CALENDAR_ID, and/or "
-                "DISCORD_CALENDAR_ID in .env.",
-                ephemeral=True,
-            )
-            return
-
-        await interaction.response.defer(ephemeral=True, thinking=True)
-
-        try:
-            results = check_calendar_access()
-        except Exception as error:
-            await interaction.followup.send(
-                f"❌ I couldn't load the service account credentials: {error}",
-                ephemeral=True,
-            )
-            return
-
-        lines = []
-        for label, result in results.items():
-            if result["ok"]:
-                lines.append(f"✅ {label}: **{result['summary']}**")
-            else:
-                lines.append(f"❌ {label}: {result['error']}")
-
-        await interaction.followup.send("\n".join(lines), ephemeral=True)
 
     @app_commands.command(
         name="task",

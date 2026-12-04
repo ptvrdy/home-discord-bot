@@ -1,3 +1,4 @@
+import logging
 import os
 import discord
 from discord.ext import commands
@@ -27,6 +28,7 @@ class HouseBot(commands.Bot):
         await self.load_extension("commands.backup_commands")
         await self.load_extension("commands.pantry_commands")
         await self.load_extension("commands.recipe_sync_commands")
+        await self.load_extension("commands.setup_check_commands")
         await self.tree.sync()
 
 bot = HouseBot(
@@ -51,4 +53,10 @@ async def on_ready():
         print(f"⚠️  {warning}")
 
 
-bot.run(TOKEN)
+# root_logger=True: discord.py's log setup also covers Rosie's own modules, so
+# their logger.info/warning lines reach the server journal with timestamps
+# (by default only discord.py's own messages are formatted and shown).
+# Libraries that log every web request at INFO are kept to warnings.
+for noisy in ("httpx", "httpcore", "googleapiclient"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
+bot.run(TOKEN, root_logger=True)

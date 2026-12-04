@@ -175,8 +175,7 @@ HELP_SECTIONS = [
     (
         "📥 Import",
         [
-            ("/recipe <url>", "Import a recipe from the web, or by hand for TikTok/unscrapeable links."),
-            ("/manual_recipe", "Add a recipe with no source at all - a handwritten card, a friend's text, etc."),
+            ("/recipe [url]", "Import a recipe from the web. Leave the link blank to type one in by hand (a handwritten card, a friend's text)."),
         ],
     ),
     (
@@ -229,13 +228,11 @@ HELP_SECTIONS = [
         [
             ("/put_away", "Add what you crossed off in OurGroceries to the pantry - uncheck anything you didn't buy."),
             ("/import_order [store]", "Paste a Shipt/Target order: adds every item with its price and quantity."),
-            ("/pantry <update>", "Plain English: \"used 4 eggs, finished the milk\". Or just type in #pantry."),
+            ("/pantry [update]", "Leave blank to see what's in stock. Or plain English: \"used 4 eggs, finished the milk\" (or just type in #pantry)."),
             ("/what_can_i_make [tag]", "Recipes ranked by what's already in stock."),
-            ("/in_stock", "See what's in the pantry and what to use soon."),
             ("/restock [item] [minimum]", "Auto-add an item to the shopping list when you have fewer than the minimum."),
             ("/pantry_fix", "Point a pantry item at a different Trader Joe's product."),
             ("/sync_tj_catalog", "Refresh the Trader Joe's catalog now (it also runs monthly)."),
-            ("/pantry_status", "Check every part of the pantry: Grocy, barcode plugin, catalog, backups, lists."),
         ],
     ),
     (
@@ -250,17 +247,14 @@ HELP_SECTIONS = [
     (
         "🛍️ House Wishlist",
         [
-            ("/want <url>", "Add a link to the house wishlist — pulls title/image/price from the page when available. React ✅ once bought."),
-            ("/wishlist", "See everything still on the wishlist, oldest first."),
+            ("/wishlist [url]", "See everything still on the wishlist. Add a link to put it on - pulls title/image/price when available. React ✅ once bought."),
         ],
     ),
     (
         "⚙️ Admin",
         [
-            ("/check_setup", "Verify every configured tag actually matches a tag on the forum."),
-            ("/check_recipes", "Compare the recipe forum with the database, and re-import posts it's missing."),
-            ("/fix_sources", "Label recipes by where they came from (e.g. YouTube) and refresh their cards."),
-            ("/check_calendar_setup", "Verify the Google service account can reach each configured calendar."),
+            ("/check_setup", "Check everything is wired up: recipe forum tags, Google calendars, and every part of the pantry."),
+            ("/check_recipes", "Check the recipe forum against the database: re-import missing posts, restore deleted journals, label sources, forget deleted recipes."),
             ("/backup_now", "Manually back up the database instead of waiting for the automatic daily 3am backup."),
         ],
     ),

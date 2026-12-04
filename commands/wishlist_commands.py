@@ -24,7 +24,7 @@ class Wishlist(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
-        """Reacting ✅ on a /want item marks it bought - anyone in the
+        """Reacting ✅ on a wishlist item marks it bought - anyone in the
         household can do this, matching how /task completion works."""
         if self.bot.user and payload.user_id == self.bot.user.id:
             return
@@ -61,12 +61,8 @@ class Wishlist(commands.Cog):
         except discord.HTTPException:
             pass
 
-    @app_commands.command(
-        name="want",
-        description="Add a link to the house wishlist (things to buy)",
-    )
-    @app_commands.describe(url="Link to the item")
-    async def want(self, interaction: discord.Interaction, url: str):
+    async def add_to_wishlist(self, interaction: discord.Interaction, url: str):
+        """Post a wishlist card for a link and remember it (✅ it to mark bought)."""
         if not url.startswith(("http://", "https://")):
             await interaction.response.send_message(
                 "❌ That doesn't look like a URL — needs to start with http:// or https://",
@@ -111,14 +107,19 @@ class Wishlist(commands.Cog):
 
     @app_commands.command(
         name="wishlist",
-        description="See everything still on the house wishlist",
+        description="See the house wishlist - or add a link to it",
     )
-    async def wishlist(self, interaction: discord.Interaction):
+    @app_commands.describe(url="Optional: a link to add. Leave blank to see the list")
+    async def wishlist(self, interaction: discord.Interaction, url: str | None = None):
+        if url and url.strip():
+            await self.add_to_wishlist(interaction, url.strip())
+            return
+
         items = get_open_wishlist_items()
 
         if not items:
             await interaction.response.send_message(
-                "🛍️ Nothing on the wishlist right now — add something with /want!"
+                "🛍️ Nothing on the wishlist right now — add something with /wishlist and a link!"
             )
             return
 

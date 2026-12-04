@@ -50,7 +50,7 @@ class PlanSourceFixTests(unittest.TestCase):
         self.assertIsNone(plan_source_fix("", ""))
 
     def test_running_it_again_on_its_own_result_changes_nothing(self):
-        # Idempotent: /fix_sources can be re-run safely.
+        # Idempotent: the Label sources button can be re-run safely.
         for url, name in [(YOUTUBE, None), ("", YOUTUBE), ("https://example.com/x", "https://example.com/x")]:
             with self.subTest(url=url, name=name):
                 fix = plan_source_fix(url, name)

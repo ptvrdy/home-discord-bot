@@ -34,7 +34,7 @@ Rosie creates the Fridge / Freezer / Pantry locations herself.
 `docker compose up -d` again. Grocy is pinned to version 4.7.1, the one the plugin was
 tested on. To move to a newer Grocy, change the image tag in `docker-compose.yml`, run
 `docker compose pull && docker compose up -d`, then scan a Trader Joe's item and run
-`/in_stock` to check everything still works.
+`/pantry` (with nothing typed) to check everything still works.
 
 ## Already running Grocy?
 
@@ -91,7 +91,7 @@ starts. Each backup goes in its own folder, `backups/grocy_<date>_<time>/`, with
 - `files.tar.gz`: product photos, the Trader Joe's plugin and `config.php`.
 
 The newest 14 are kept. They live on the same disk as Grocy, so copy `backups/` somewhere
-else now and then (another computer, a USB drive, cloud storage). `/pantry_status` in
+else now and then (another computer, a USB drive, cloud storage). `/check_setup` in
 Discord shows how old the newest one is. If Grocy runs from somewhere other than this
 folder, set `GROCY_BACKUP_DIR` in Rosie's `.env` so she can find the backups.
 

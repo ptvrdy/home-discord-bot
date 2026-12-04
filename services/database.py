@@ -1049,7 +1049,7 @@ def record_wishlist_item(
     added_at: datetime,
     database_path: Path = DATABASE_PATH,
 ) -> None:
-    """Remember a /want link's posted message so a later ✅ reaction can be
+    """Remember a wishlist link's posted message so a later ✅ reaction can be
     resolved back to it and marked bought."""
     initialize_database(database_path)
     with _database_connection(database_path) as connection:
@@ -1151,7 +1151,7 @@ def get_meal_plan_items(week_start: date, database_path: Path = DATABASE_PATH) -
 
 def clear_meal_plan(week_start: date, database_path: Path = DATABASE_PATH) -> int:
     """Remove every planned recipe for the given week. Returns how many rows
-    were removed, so /clear_meal_plan can report whether there was anything
+    were removed, so /meal_plan_clear can report whether there was anything
     to clear."""
     initialize_database(database_path)
     with _database_connection(database_path) as connection:
@@ -1444,7 +1444,7 @@ def get_all_recipes(tag: str | None = None, database_path: Path = DATABASE_PATH)
 
 def get_recipe_sources(database_path: Path = DATABASE_PATH) -> list[dict]:
     """Each recipe's post ID, title and where it came from (source link and
-    name) - what /fix_sources checks. A recipe with no post is skipped, since
+    name) - what /check_recipes checks for source labels. A recipe with no post is skipped, since
     there's no card to update."""
     initialize_database(database_path)
     with _database_connection(database_path) as connection:

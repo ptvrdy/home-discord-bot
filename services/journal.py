@@ -9,6 +9,7 @@ from services.embed import RECIPE_BOX_COLOR
 
 
 JOURNAL_DESCRIPTION_LIMIT = 4096
+JOURNAL_TITLE = "🍒 Recipe Journal"
 
 
 def _format_made_on(made_at: str) -> str:
@@ -47,7 +48,7 @@ def _build_description(entries: list[dict]) -> str:
 
 def build_journal_embed(entries: list[dict]) -> discord.Embed:
     embed = discord.Embed(
-        title="🍒 Recipe Journal",
+        title=JOURNAL_TITLE,
         description=_build_description(entries) if entries else "No entries yet.",
         color=RECIPE_BOX_COLOR,
     )

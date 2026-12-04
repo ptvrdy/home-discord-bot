@@ -9,10 +9,12 @@ import discord
 from commands import recipe_commands, recipe_sync_commands
 from commands.recipe_commands import NoLinkRecipeModal, ManualRecipeModal, reply_to_final_step
 from commands.recipe_sync_commands import (
-    FIX_SOURCES_BATCH, ForgetButton, ReimportView, RebuildJournalsButton, RecipeSync, edit_card,
+    FIX_SOURCES_BATCH, ForgetButton, LabelSourcesButton, ReimportView, RebuildJournalsButton, RecipeSync,
+    edit_card, plan_source_fixes, unknown_site_lines,
     find_missing_journals, journal_is_missing, post_is_gone, restore_journal,
 )
 from models.recipe_card import Recipe
+from services.recipe_sources import SourceFix
 from services.database import (
     add_cooking_log,
     delete_recipe_by_thread,
@@ -179,92 +181,106 @@ def _row(thread_id, url=YOUTUBE, name=None, title=None):
     return {"discord_thread_id": thread_id, "title": title or f"R{thread_id}", "source_url": url, "source_name": name}
 
 
-class FixSourcesCommandTests(unittest.IsolatedAsyncioTestCase):
-    def _cog(self, threads):
-        cog = object.__new__(RecipeSync)
-        forum = MagicMock(spec=discord.ForumChannel)
-        cog.bot = MagicMock()
-        cog.bot.get_channel.return_value = forum
-        cog.recipe_forum_id = 1
-        self.threads = threads
-        return cog
+class LabelSourcesButtonTests(unittest.IsolatedAsyncioTestCase):
+    """The /check_recipes "Label sources" button (formerly /fix_sources)."""
 
-    def _interaction(self):
+    def _click(self, plans, threads):
+        events = []
+        button = LabelSourcesButton(plans)
+        button._view = ReimportView([], [], [], plans)
         interaction = MagicMock()
         interaction.response.defer = AsyncMock()
         interaction.response.send_message = AsyncMock()
+        interaction.edit_original_response = AsyncMock()
         interaction.followup.send = AsyncMock()
-        return interaction
-
-    def _run_patches(self, rows, events):
+        interaction.client.get_channel.side_effect = lambda thread_id: threads.get(thread_id)
+        interaction.client.fetch_channel = AsyncMock(side_effect=discord.NotFound(MagicMock(status=404), "gone"))
+        for thread in threads.values():
+            thread.starter.edit.side_effect = lambda *a, _id=thread.id, **k: events.append(("card", _id))
         full = {"title": "t", "ingredients": ["a"], "instructions": "b", "source_url": "", "source_name": None}
-        return (
-            patch.object(recipe_sync_commands, "get_recipe_sources", return_value=rows),
-            patch.object(recipe_sync_commands, "forum_threads", AsyncMock(return_value=self.threads)),
+        for p in (
             patch.object(recipe_sync_commands, "get_recipe_by_thread", return_value=full),
             patch.object(recipe_sync_commands, "get_recipe_tags", return_value=[]),
             patch.object(recipe_sync_commands, "create_recipe_embed", return_value="embed"),
             patch.object(recipe_sync_commands, "update_recipe_source",
                          side_effect=lambda *a: events.append(("db", a[0]))),
-        )
-
-    async def _invoke(self, rows, threads):
-        events = []
-        cog = self._cog(threads)
-        interaction = self._interaction()
-        for thread in threads.values():
-            original = thread.starter.edit
-            original.side_effect = lambda *a, _id=thread.id, **k: events.append(("card", _id))
-        patches = self._run_patches(rows, events)
-        for p in patches:
+        ):
             p.start()
             self.addCleanup(p.stop)
-        await RecipeSync.fix_sources.callback(cog, interaction)
-        sent = " ".join(c.args[0] for c in interaction.followup.send.await_args_list)
-        return events, sent
+        return button, interaction, events
+
+    def _report(self, interaction):
+        parts = [interaction.edit_original_response.await_args.kwargs["content"]]
+        parts += [c.args[0] for c in interaction.followup.send.await_args_list]
+        return " ".join(parts)
+
+    def _plan(self, thread_id, title=None):
+        return (_row(thread_id, title=title), SourceFix("YouTube", YOUTUBE))
 
     async def test_updates_the_card_before_the_database(self):
-        events, sent = await self._invoke([_row(10)], {10: _thread(10)})
+        button, interaction, events = self._click([self._plan(10)], {10: _thread(10)})
+        await button.callback(interaction)
         self.assertEqual(events, [("card", 10), ("db", 10)])
-        self.assertIn("YouTube", sent)
+        self.assertIn("YouTube", self._report(interaction))
 
     async def test_a_failed_card_edit_leaves_the_database_alone_so_it_retries(self):
         thread = _thread(10)
-        events = []
-        cog = self._cog({10: thread})
-        interaction = self._interaction()
+        button, interaction, events = self._click([self._plan(10)], {10: thread})
         thread.starter.edit.side_effect = RuntimeError("no permission")
-        patches = self._run_patches([_row(10)], events)
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-        await RecipeSync.fix_sources.callback(cog, interaction)
+        await button.callback(interaction)
         self.assertEqual(events, [])
-        self.assertIn("couldn't update", interaction.followup.send.await_args.args[0])
+        self.assertIn("couldn't update", self._report(interaction))
 
     async def test_a_recipe_whose_post_is_gone_is_reported_not_fatal(self):
-        events, sent = await self._invoke([_row(10), _row(11)], {11: _thread(11)})
+        button, interaction, events = self._click(
+            [self._plan(10, title="Gone"), self._plan(11)], {11: _thread(11)}
+        )
+        await button.callback(interaction)
         self.assertEqual(events, [("card", 11), ("db", 11)])
-        self.assertIn("wasn't found", sent)
-
-    async def test_nothing_to_do_says_so(self):
-        events, sent = await self._invoke([_row(10, name="Hand-entered")], {10: _thread(10)})
-        self.assertEqual(events, [])
-        self.assertIn("already labelled", sent)
-
-    async def test_lists_sites_it_has_no_name_for_even_when_nothing_needs_fixing(self):
-        row = _row(10, url="https://www.somenewblog.example/tuna/", title="Tuna Salad")
-        events, sent = await self._invoke([row], {10: _thread(10)})
-        self.assertEqual(events, [])
-        self.assertIn("somenewblog.example", sent)
-        self.assertIn("Tuna Salad", sent)
+        self.assertIn("wasn't found", self._report(interaction))
 
     async def test_stops_at_the_batch_limit_and_says_to_run_again(self):
         count = FIX_SOURCES_BATCH + 3
         threads = {i: _thread(i) for i in range(count)}
-        events, sent = await self._invoke([_row(i) for i in range(count)], threads)
+        button, interaction, events = self._click([self._plan(i) for i in range(count)], threads)
+        await button.callback(interaction)
         self.assertEqual(len([e for e in events if e[0] == "db"]), FIX_SOURCES_BATCH)
-        self.assertIn("3 more", sent)
+        report = self._report(interaction)
+        self.assertIn("3 more", report)
+        self.assertIn("/check_recipes", report)
+
+    async def test_a_second_click_does_not_run_it_twice(self):
+        button, interaction, events = self._click([self._plan(10)], {10: _thread(10)})
+        await button.callback(interaction)
+        await button.callback(interaction)
+        self.assertEqual(events, [("card", 10), ("db", 10)])
+
+
+class SourcePlanningTests(unittest.TestCase):
+    def test_only_recipes_needing_a_label_are_planned(self):
+        rows = [_row(10), _row(11, name="Hand-entered"), _row(12, url="", name=YOUTUBE)]
+        with patch.object(recipe_sync_commands, "get_recipe_sources", return_value=rows):
+            plans = plan_source_fixes()
+        self.assertEqual([row["discord_thread_id"] for row, _ in plans], [10, 12])
+
+    def test_lists_sites_it_has_no_name_for(self):
+        row = _row(10, url="https://www.somenewblog.example/tuna/", title="Tuna Salad")
+        with patch.object(recipe_sync_commands, "get_recipe_sources", return_value=[row]):
+            text = " ".join(unknown_site_lines())
+        self.assertIn("somenewblog.example", text)
+        self.assertIn("Tuna Salad", text)
+
+    def test_no_unknown_sites_means_no_lines(self):
+        with patch.object(recipe_sync_commands, "get_recipe_sources", return_value=[_row(10)]):
+            self.assertEqual(unknown_site_lines(), [])
+
+    def test_the_view_offers_the_label_button_only_when_needed(self):
+        plan = (_row(10), SourceFix("YouTube", YOUTUBE))
+        self.assertEqual(len(ReimportView([], [], [], [plan]).children), 1)
+        self.assertEqual(len(ReimportView([], [], [], []).children), 0)
+
+    def test_the_separate_fix_sources_command_is_gone(self):
+        self.assertEqual([c.name for c in RecipeSync.__cog_app_commands__], ["check_recipes"])
 
 
 class DeleteRecipeDatabaseTests(unittest.TestCase):
