@@ -27,6 +27,7 @@ def build_weekly_digest_embed(
     chores: list[dict],
     now: datetime,
     tasks: list[dict] | None = None,
+    highlights: list[str] | None = None,
 ) -> discord.Embed:
     week_end = week_start + timedelta(days=6)
     embed = discord.Embed(
@@ -71,6 +72,12 @@ def build_weekly_digest_embed(
             f"{name}: {count}" for name, count in sorted(by_person.items(), key=lambda pair: -pair[1])
         ]
         embed.add_field(name="🏆 Last Week's Leaderboard", value="\n".join(lines), inline=True)
+
+    # Pre-formatted by services/chore_streaks.py; only shown when there's something to celebrate.
+    if highlights:
+        embed.add_field(
+            name="🔥 Streaks & Milestones", value=_truncate("\n".join(highlights), FIELD_LIMIT), inline=False
+        )
 
     overdue = [chore for chore in chores if is_overdue(chore, now)]
     if overdue:

@@ -24,6 +24,12 @@ corrupts the current state.
   recapping the week that just ended: chores completed and by whom, a
   per-person leaderboard, and what's still overdue. Run **`/weekly_digest`**
   any time to post it on demand instead of waiting for Sunday.
+  A **🔥 Streaks & Milestones** field appears when there's something to
+  celebrate: any chore done every week for 3+ weeks running (only chores with
+  a threshold of 7 days or less; a monthly chore can't have a weekly streak),
+  and anyone (or the household as a whole) passing 25, 50, 100, 250, 500,
+  1,000 or 2,500 chores all-time that week. Chores seeded at install
+  (logged as "System") don't count.
 - **`/random_chore`** — suggests what to do today, picked randomly but
   weighted toward whatever's most overdue. Congratulates you instead if
   nothing's currently overdue.

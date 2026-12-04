@@ -33,6 +33,7 @@ from `#general` or anywhere else.
 |---|---|
 | `/review` **(run in its thread)** | Log that you made or reviewed a recipe: pick a status, rate it 1–5 stars, leave notes. Appends to that recipe's single growing journal message. If the recipe isn't in the database (a post `/check_recipes` would list as missing), it says so up front instead of losing the review — run `/check_recipes` to add it, then try again. |
 | `/cooking_stats` | Box size, review backlog, top-rated recipes, most-cooked recipes, and per-person activity. |
+| `/wrapped [year]` | A private peek at Rosie Wrapped: the year in review so far (times cooked, most-cooked recipes, the first thing cooked, new recipes and the best-rated one, recipes saved but never made, top reviewers, busiest month, chores and tasks done and by whom). The full Wrapped posts publicly in #this-week at 7pm on New Year's Eve (or within the first week of January, if Rosie was down that night). Defaults to this year. |
 
 ## 🛒 Grocery Shopping
 
@@ -48,7 +49,7 @@ from `#general` or anywhere else.
 | `/done <chore>` | Log a chore as completed (autocomplete search by name). Optionally attribute it to someone else instead of yourself, or backdate it with `days_ago` (e.g. 3 for "3 days ago"). Chore reminders post automatically in #nudges at 9am and 5pm once a chore passes its threshold. Refreshes #this-week immediately. |
 | `/undo_done <chore>` | Remove the most recent `/done` you logged for a chore, reverting its current state to whatever history remains. |
 | `/chore_stats` | Chore board size, overdue/coming-up counts, the single most overdue chore, a completions-per-person breakdown both all-time and over the last 30 days, and a "Whose Turn?" callout for any chore one person has done 3+ times in a row. |
-| `/weekly_digest` | Manually post the weekly recap (chores completed and by whom, one-off tasks completed, combined leaderboard, still overdue) instead of waiting for the automatic Sunday 8pm post. |
+| `/weekly_digest` | Manually post the weekly recap (chores completed and by whom, one-off tasks completed, combined leaderboard, streaks and milestones, still overdue) instead of waiting for the automatic Sunday 8pm post. **🔥 Streaks & Milestones** shows any weekly chore done 3+ weeks in a row (only chores with a nudge threshold of 7 days or less) and anyone who passed 25, 50, 100, 250… chores all-time that week, plus the household's total. |
 | `/random_chore` | Suggest what to do today, weighted toward whatever's most overdue. Congratulates you if nothing's currently overdue. |
 
 ## 🛍️ House Wishlist
@@ -63,6 +64,11 @@ from `#general` or anywhere else.
 |---|---|
 | `/meal_plan <meal> <recipe>` | Add a recipe to this week's Breakfast/Lunch/Dinner list — deliberately *not* tied to a specific day, since dinner plans shift (takeout, forgot to defrost, ran out of an ingredient). Autocomplete suggests your saved recipes, but you can type anything. Shows up in the "🍽️ This Week's Food" section of #this-week, and auto-clears every Monday. |
 | `/meal_plan_clear` | Clear this week's food list and start over. |
+| `/dinner_vote [tag]` | Can't decide? Rosie posts 3 random recipes (optionally with one tag) with numbered buttons. Everyone taps one, and tapping another changes your vote. **🍽️ Lock it in** adds the winner to this week's dinners (a tie is broken at random) and refreshes #this-week. Votes last a day, but a Rosie restart ends a vote in progress; just run it again. |
+
+#this-week also gets a **💭 Haven't Had This In A While** line each week: a ⭐ Favorite or
+🔁 Make Again recipe last made 2+ months ago (and not already on this week's plan). It
+stays the same all week and changes on Monday.
 
 ## 🥫 Pantry
 

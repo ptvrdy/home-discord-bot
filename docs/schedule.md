@@ -22,6 +22,10 @@ same one edited in place. It shows:
   schedule in [`config/waste_schedule.py`](../config/waste_schedule.py) instead of
   calendar events — edit that file to match your own pickup days.
 - Chore status — anything overdue, and anything coming due within the next few days.
+- **💭 Haven't Had This In A While** — one ⭐ Favorite or 🔁 Make Again recipe
+  last made 2+ months ago and not already on this week's food plan, linked to its
+  thread. It's picked fresh each Monday and stays the same all week; with no such
+  recipe, the line doesn't appear.
 
 Run **`/refresh_this_week`** any time to rebuild it immediately instead of waiting
 for the next morning — handy right after setup, or after adding/removing a calendar.

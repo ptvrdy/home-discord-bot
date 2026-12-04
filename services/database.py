@@ -1490,6 +1490,78 @@ def delete_recipe_by_thread(discord_thread_id: int, database_path: Path = DATABA
         return cursor.rowcount > 0
 
 
+def get_cooking_history(database_path: Path = DATABASE_PATH) -> list[dict]:
+    """Every journal entry with its recipe's title and post - the raw material
+    for Rosie Wrapped and "haven't had this in a while". Oldest first."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT r.title, r.discord_thread_id, r.human_status, r.created_at AS recipe_created_at,
+                   cl.made_at, cl.activity, cl.status, cl.rating, cl.author_name
+            FROM cooking_log cl
+            JOIN recipes r ON r.id = cl.recipe_id
+            ORDER BY cl.made_at ASC
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_recipe_overview(database_path: Path = DATABASE_PATH) -> list[dict]:
+    """Every recipe's title, post, status, when it was saved, and its tags."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT r.id, r.title, r.discord_thread_id, r.human_status, r.created_at,
+                   GROUP_CONCAT(t.tag) AS tags
+            FROM recipes r
+            LEFT JOIN recipe_tags t ON t.recipe_id = r.id
+            GROUP BY r.id
+            ORDER BY r.created_at ASC
+            """
+        ).fetchall()
+        return [
+            {**{key: row[key] for key in row.keys() if key not in ("id", "tags")},
+             "tags": row["tags"].split(",") if row["tags"] else []}
+            for row in rows
+        ]
+
+
+def get_chore_history(database_path: Path = DATABASE_PATH) -> list[dict]:
+    """Every chore completion ever logged, with the chore's name. Oldest first."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT chores.name AS chore_name, chores.threshold_days, chore_log.done_at, chore_log.done_by
+            FROM chore_log
+            JOIN chores ON chores.id = chore_log.chore_id
+            ORDER BY chore_log.done_at ASC
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_all_completed_tasks(database_path: Path = DATABASE_PATH) -> list[dict]:
+    """Every /task or /week booking that was marked done. Oldest first."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            """
+            SELECT task_name, completed_at, completed_by
+            FROM booked_tasks
+            WHERE completed_at IS NOT NULL
+            ORDER BY completed_at ASC
+            """
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
 def merge_pantry_products(remove_id: int, keep_id: int, database_path: Path = DATABASE_PATH) -> None:
     """After Grocy merges one product into another: point everything Rosie
     learned about the removed product at the kept one, and forget the

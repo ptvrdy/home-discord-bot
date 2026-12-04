@@ -15,6 +15,8 @@ commands/
     schedule_commands.py     The #this-week refresh loop, /task and /week, ✅ completion,
                               the missed-✅ catch-up sweep, /open_tasks
     meal_plan_commands.py    /meal_plan and /meal_plan_clear (this week's food list)
+    dinner_vote_commands.py  /dinner_vote and its vote / Lock it in buttons
+    wrapped_commands.py      /wrapped and the New Year's Eve Wrapped post
     wishlist_commands.py     /wishlist and ✅-to-mark-bought
     pantry_commands.py       Pantry: /pantry, /put_away, /import_order, /what_can_i_make,
                               catalog sync, use-soon nudges, recall checks
@@ -40,6 +42,10 @@ services/
     chores.py                Pure chore-overdue logic (no Discord, no SQLite)
     chore_stats_embed.py     Builds the /chore_stats embed
     weekly_digest_embed.py   Builds the weekly digest embed
+    chore_streaks.py         Pure weekly-chore streaks and all-time milestones for the digest
+    wrapped.py               Pure year-in-review stats and the Wrapped embed
+    resurface.py             Picks #this-week's "Haven't Had This In A While" recipe
+    dinner_vote.py           Pure vote counting and message text for /dinner_vote
     google_calendar.py       Google Calendar service-account integration
     schedule.py              Pure event date-math/dedup/free-slot-finding/formatting logic
     this_week_embed.py       Builds the #this-week embed layout

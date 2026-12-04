@@ -15,6 +15,7 @@ from services.database import (
     get_all_chores,
     get_booked_task,
     get_chore_log_entries,
+    get_cooking_history,
     get_meal_plan_items,
     get_open_booked_tasks,
     get_state,
@@ -58,6 +59,7 @@ from services.open_tasks import (
     summarize,
 )
 from services.task_sweep import recent_open_tasks
+from services.resurface import format_resurface, pick_resurface
 from services.this_week_embed import build_this_week_embed
 
 
@@ -132,6 +134,15 @@ async def refresh_this_week(bot: commands.Bot) -> None:
 
     meal_plan_items = get_meal_plan_items(monday)
 
+    resurface = None
+    try:
+        pick = pick_resurface(
+            get_cooking_history(), monday, HOUSEHOLD_TZ, {item["recipe_title"] for item in meal_plan_items}
+        )
+        resurface = format_resurface(pick) if pick else None
+    except Exception:  # a nice-to-have; never let it break #this-week
+        logger.exception("Couldn't pick a recipe for \"Haven't had this in a while\"")
+
     pantry = ThisWeekPantry()
     if grocy_configured():
         try:
@@ -154,6 +165,7 @@ async def refresh_this_week(bot: commands.Bot) -> None:
         meal_plan_items=meal_plan_items,
         use_soon=pantry.use_soon,
         cook_this_week=pantry.cook,
+        resurface=resurface,
     )
 
     message_id = get_state(THIS_WEEK_MESSAGE_STATE_KEY)

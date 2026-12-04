@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, time, timedelta
 
@@ -6,6 +7,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from services.chore_stats_embed import build_chore_stats_embed
+from services.chore_streaks import digest_highlights
 from services.chores import (
     chore_stats,
     chores_needing_nudge,
@@ -20,6 +22,7 @@ from services.chores import (
 from services.database import (
     get_all_chores,
     get_chore_completions_between,
+    get_chore_history,
     get_chore_completions_by_person,
     get_chore_log_entries,
     get_chore_names,
@@ -34,6 +37,8 @@ from services.schedule import previous_week_start
 from services.timezone import household_timezone
 from services.weekly_digest_embed import build_weekly_digest_embed
 
+
+logger = logging.getLogger(__name__)
 
 HOUSEHOLD_TZ = household_timezone()
 NUDGE_TIMES = [time(9, 0, tzinfo=HOUSEHOLD_TZ), time(17, 0, tzinfo=HOUSEHOLD_TZ)]
@@ -73,7 +78,12 @@ async def post_weekly_digest(bot: commands.Bot) -> None:
     completions = get_chore_completions_between(range_start, range_end)
     tasks = get_completed_tasks_between(range_start, range_end)
     chores = get_all_chores()
-    embed = build_weekly_digest_embed(last_week_start, completions, chores, now, tasks=tasks)
+    try:
+        highlights = digest_highlights(get_chore_history(), last_week_start, HOUSEHOLD_TZ)
+    except Exception:  # a nice-to-have; never let it stop the digest
+        logger.exception("Couldn't work out chore streaks for the digest")
+        highlights = []
+    embed = build_weekly_digest_embed(last_week_start, completions, chores, now, tasks=tasks, highlights=highlights)
 
     message_id = get_state(WEEKLY_DIGEST_MESSAGE_STATE_KEY)
     if message_id:

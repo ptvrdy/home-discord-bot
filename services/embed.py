@@ -197,6 +197,7 @@ HELP_SECTIONS = [
         [
             ("/review", "Log that you made/reviewed a recipe, rate it, leave notes. (run in its thread)"),
             ("/cooking_stats", "Top rated, most cooked, and who's been logging reviews."),
+            ("/wrapped [year]", "Peek at the year in review so far. The full one posts on New Year's Eve."),
         ],
     ),
     (
@@ -212,7 +213,7 @@ HELP_SECTIONS = [
             ("/done <chore>", "Log a chore as completed. Add someone to attribute it to them, or a days_ago to backdate it."),
             ("/undo_done <chore>", "Remove the most recent /done you logged for a chore."),
             ("/chore_stats", "Chore board size, overdue/coming-up counts, the most overdue chore, completions per person (all-time and last 30 days), and a Whose Turn? fairness callout."),
-            ("/weekly_digest", "Manually post the weekly recap (chores and tasks completed) instead of waiting for the automatic Sunday 8pm post."),
+            ("/weekly_digest", "Manually post the weekly recap (chores, tasks, streaks and milestones) instead of waiting for the automatic Sunday 8pm post."),
             ("/random_chore", "Suggest what to do today, weighted toward whatever's most overdue."),
         ],
     ),
@@ -221,6 +222,7 @@ HELP_SECTIONS = [
         [
             ("/meal_plan <meal> <recipe>", "Add a recipe to this week's Breakfast/Lunch/Dinner list, not tied to a specific day. Shows on #this-week; auto-clears weekly."),
             ("/meal_plan_clear", "Clear this week's food list and start over."),
+            ("/dinner_vote [tag]", "Rosie suggests 3 recipes, everyone votes, and Lock it in adds the winner to this week's dinners."),
         ],
     ),
     (

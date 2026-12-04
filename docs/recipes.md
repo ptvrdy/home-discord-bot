@@ -83,6 +83,14 @@ How importing, tagging, reviewing and shopping from recipes works. For a quick o
 - **`/cooking_stats`** — box size, review backlog, top-rated recipes (by average
   rating), most-cooked recipes (counted from logged "Made" entries only), and
   how many entries each household member has logged.
+- **Rosie Wrapped** — a year in review posted to `#this-week` at 7pm on New Year's
+  Eve: times cooked, the most-cooked recipes, the first thing cooked that year, new
+  recipes (and the best-rated of them), ones saved but never made, top reviewers,
+  the busiest month, the most common tag, and chores/tasks done and by whom. If Rosie
+  was down that night, it posts the next time she's up during the first week of
+  January, once per year. **`/wrapped [year]`** shows a private peek any time.
+- **`/dinner_vote [tag]`** — three random recipes with numbered vote buttons; **Lock
+  it in** puts the winner on this week's dinners. See [commands](commands.md).
 - **`/suggest_recipe [count] [tag]`** — suggests a random recipe, optionally filtered to
   one of the configured tags, with a jump link to its thread. With a count of 2-5
   it picks that many and runs the combined-shopping-list flow (as
