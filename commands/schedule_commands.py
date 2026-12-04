@@ -31,10 +31,12 @@ from services.google_calendar import (
     delete_event,
     get_configured_calendars,
     get_event,
+    get_events,
     get_week_events,
     rename_event,
     update_event,
 )
+from services.birthdays import HEADS_UP_DAYS, due_nudges
 from services.journal_export import export_if_configured
 from services.schedule import (
     WEEKDAYS,
@@ -65,6 +67,7 @@ from services.this_week_embed import build_this_week_embed
 
 THIS_WEEK_MESSAGE_STATE_KEY = "this_week_message_id"
 THIS_WEEK_REFRESH_TIME = time(6, 0, tzinfo=HOUSEHOLD_TZ)
+BIRTHDAY_NUDGE_TIMES = [time(9, 0, tzinfo=HOUSEHOLD_TZ), time(17, 0, tzinfo=HOUSEHOLD_TZ)]
 DEFAULT_TASK_DURATION_MINUTES = 30
 MIN_TASK_DURATION_MINUTES = 5
 MAX_TASK_DURATION_MINUTES = 480
@@ -86,6 +89,29 @@ def _office_days_this_week(events: list[dict], week_start) -> set:
 
 
 logger = logging.getLogger(__name__)
+
+
+class ShopThisWeekButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(
+            label="🛒 Shop for this week's food", style=discord.ButtonStyle.secondary, custom_id="this_week:shop"
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        # Imported here, not at the top: meal_plan_commands imports this module
+        # (for refresh_this_week), so a top-level import would be circular.
+        from commands.meal_plan_commands import shop_meal_plan
+
+        await shop_meal_plan(interaction)
+
+
+class ThisWeekView(discord.ui.View):
+    """The button under #this-week. A fixed custom_id, registered at startup,
+    so it keeps working on the same message across restarts."""
+
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(ShopThisWeekButton())
 
 
 async def refresh_this_week(bot: commands.Bot) -> None:
@@ -168,16 +194,19 @@ async def refresh_this_week(bot: commands.Bot) -> None:
         resurface=resurface,
     )
 
+    # The shopping button only shows when there's something planned to shop for.
+    view = ThisWeekView() if meal_plan_items else None
+
     message_id = get_state(THIS_WEEK_MESSAGE_STATE_KEY)
     if message_id:
         try:
             message = await channel.fetch_message(int(message_id))
-            await message.edit(embed=embed)
+            await message.edit(embed=embed, view=view)
             return
         except discord.NotFound:
             pass  # the message was deleted; fall through and repost it
 
-    message = await channel.send(embed=embed)
+    message = await channel.send(embed=embed, view=view)
     set_state(THIS_WEEK_MESSAGE_STATE_KEY, str(message.id))
 
 
@@ -697,15 +726,51 @@ def calendar_check_lines() -> list[str]:
     ]
 
 
+async def post_birthday_nudges(bot: commands.Bot, today) -> int:
+    """Post any due birthday heads-ups / day-of messages in #nudges, each
+    once (remembered in bot_state). Returns how many were posted."""
+    channel_id = os.getenv("NUDGES_CHANNEL_ID")
+    if not channel_id or not get_configured_calendars():
+        return 0
+    channel = bot.get_channel(int(channel_id))
+    if not isinstance(channel, discord.abc.Messageable):
+        return 0
+    events = await asyncio.to_thread(get_events, today, HEADS_UP_DAYS + 1)
+    posted = 0
+    for key, text in due_nudges(events, today):
+        if get_state(key):
+            continue
+        await channel.send(text)
+        set_state(key, today.isoformat())
+        posted += 1
+    return posted
+
+
 class Schedule(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        bot.add_view(ThisWeekView())  # so the #this-week button answers after a restart
         self.refresh_this_week_task.start()
         self.catch_up_missed_reactions.start()
+        self.birthday_nudge_task.start()
 
     def cog_unload(self):
         self.refresh_this_week_task.cancel()
         self.catch_up_missed_reactions.cancel()
+        self.birthday_nudge_task.cancel()
+
+    @tasks.loop(time=BIRTHDAY_NUDGE_TIMES)
+    async def birthday_nudge_task(self):
+        # Twice a day so a restart over the 9am run still gets the day-of
+        # message out; each message is only ever sent once.
+        try:
+            await post_birthday_nudges(self.bot, datetime.now(HOUSEHOLD_TZ).date())
+        except Exception:
+            logger.exception("Birthday nudges failed")
+
+    @birthday_nudge_task.before_loop
+    async def before_birthday_nudges(self):
+        await self.bot.wait_until_ready()
 
     @tasks.loop(minutes=CATCH_UP_INTERVAL_MINUTES)
     async def catch_up_missed_reactions(self):

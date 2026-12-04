@@ -175,7 +175,7 @@ class SuggestRecipeCommandTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_default_is_one_recipe_posted_publicly_with_a_link(self):
         interaction, pick, view = await self._run(1, [_row("Tomato Pasta", 7, ["pasta"])])
-        pick.assert_called_once_with(1, None)
+        pick.assert_called_once_with(recipe_commands.SEASONAL_POOL, None)  # a big pool, then seasonally sampled
         view.assert_not_called()
         interaction.response.defer.assert_not_awaited()
         text = interaction.response.send_message.await_args.args[0]
@@ -196,7 +196,7 @@ class SuggestRecipeCommandTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_tag_filter_is_passed_through_and_an_empty_result_says_so(self):
         tag = SimpleNamespace(value="beef", name="🥩 Beef")
         interaction, pick, view = await self._run(3, [], tag)
-        pick.assert_called_once_with(3, "beef")
+        pick.assert_called_once_with(recipe_commands.SEASONAL_POOL, "beef")
         view.assert_not_called()
         self.assertIn("No recipes tagged", interaction.response.send_message.await_args.args[0])
 

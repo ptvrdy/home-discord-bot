@@ -220,7 +220,7 @@ HELP_SECTIONS = [
     (
         "🍽️ Meal Plan",
         [
-            ("/meal_plan <meal> <recipe>", "Add a recipe to this week's Breakfast/Lunch/Dinner list, not tied to a specific day. Shows on #this-week; auto-clears weekly."),
+            ("/meal_plan <meal> <recipe>", "Add a recipe to this week's Breakfast/Lunch/Dinner list, not tied to a specific day. Shows on #this-week, with a 🛒 button to shop for it all; auto-clears weekly."),
             ("/meal_plan_clear", "Clear this week's food list and start over."),
             ("/dinner_vote [tag]", "Rosie suggests 3 recipes, everyone votes, and Lock it in adds the winner to this week's dinners."),
         ],

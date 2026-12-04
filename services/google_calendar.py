@@ -145,9 +145,15 @@ def get_week_events(monday: date, service=None) -> list[dict]:
     """Fetch this week's events (Monday 00:00 through the following Monday
     00:00, household time) from every configured calendar, deduplicated
     across calendars and tagged with which calendar(s) each one came from."""
+    return get_events(monday, 7, service=service)
+
+
+def get_events(first_day: date, days: int, service=None) -> list[dict]:
+    """Events from first_day 00:00 for `days` days (household time), from
+    every configured calendar, deduplicated like get_week_events."""
     service = service or get_service()
-    time_min = datetime.combine(monday, datetime.min.time(), tzinfo=HOUSEHOLD_TZ)
-    time_max = time_min + timedelta(days=7)
+    time_min = datetime.combine(first_day, datetime.min.time(), tzinfo=HOUSEHOLD_TZ)
+    time_max = time_min + timedelta(days=days)
 
     raw_events = []
     for label, calendar_id in get_configured_calendars().items():

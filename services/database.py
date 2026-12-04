@@ -150,6 +150,14 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 added_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS dinner_votes (
+                message_id INTEGER PRIMARY KEY,
+                recipes_json TEXT NOT NULL,
+                votes_json TEXT NOT NULL DEFAULT '{}',
+                locked INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS tj_products (
                 sku TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -1159,6 +1167,59 @@ def clear_meal_plan(week_start: date, database_path: Path = DATABASE_PATH) -> in
             "DELETE FROM meal_plan_items WHERE week_start = ?", (week_start.isoformat(),)
         )
         return cursor.rowcount
+
+
+def create_dinner_vote(
+    message_id: int,
+    recipes: list[dict],
+    created_at: datetime,
+    database_path: Path = DATABASE_PATH,
+) -> None:
+    """Remember a /dinner_vote message's options, so its buttons keep working
+    after a restart. recipes: [{title, discord_thread_id}]."""
+    options = [{"title": r["title"], "discord_thread_id": r["discord_thread_id"]} for r in recipes]
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.execute(
+            "INSERT INTO dinner_votes (message_id, recipes_json, created_at) VALUES (?, ?, ?)",
+            (message_id, json.dumps(options), created_at.isoformat()),
+        )
+
+
+def get_dinner_vote(message_id: int, database_path: Path = DATABASE_PATH) -> dict | None:
+    """{recipes, votes: {user id: (display name, option index)}, locked}, or
+    None for a message that isn't a saved vote."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        row = connection.execute(
+            "SELECT recipes_json, votes_json, locked FROM dinner_votes WHERE message_id = ?",
+            (message_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    votes = {int(user_id): (name, index) for user_id, (name, index) in json.loads(row[1]).items()}
+    return {"recipes": json.loads(row[0]), "votes": votes, "locked": bool(row[2])}
+
+
+def save_dinner_votes(
+    message_id: int,
+    votes: dict[int, tuple[str, int]],
+    database_path: Path = DATABASE_PATH,
+) -> None:
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.execute(
+            "UPDATE dinner_votes SET votes_json = ? WHERE message_id = ?",
+            (json.dumps({str(user_id): list(vote) for user_id, vote in votes.items()}), message_id),
+        )
+
+
+def set_dinner_vote_locked(message_id: int, locked: bool, database_path: Path = DATABASE_PATH) -> None:
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.execute(
+            "UPDATE dinner_votes SET locked = ? WHERE message_id = ?", (int(locked), message_id)
+        )
 
 
 def get_completed_tasks_between(

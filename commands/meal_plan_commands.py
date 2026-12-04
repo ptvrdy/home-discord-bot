@@ -4,10 +4,17 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from commands.recipe_commands import recipe_title_autocomplete
+from commands.recipe_commands import (
+    COMBINE_TITLE_DISPLAY_LIMIT,
+    GroceryListView,
+    build_combined_recipe_title,
+    combine_recipe_ingredients,
+    recipe_title_autocomplete,
+)
 from commands.schedule_commands import refresh_this_week
-from services.database import add_meal_plan_item, clear_meal_plan
+from services.database import add_meal_plan_item, clear_meal_plan, get_meal_plan_items, get_recipe_by_title
 from services.google_calendar import HOUSEHOLD_TZ
+from services.grocery_list import get_grocery_lists
 from services.schedule import get_week_start
 
 MEAL_CHOICES = [
@@ -15,6 +22,61 @@ MEAL_CHOICES = [
     app_commands.Choice(name="🥪 Lunch", value="lunch"),
     app_commands.Choice(name="🍽️ Dinner", value="dinner"),
 ]
+
+
+def plan_recipes(items: list[dict]) -> tuple[list[dict], list[str]]:
+    """This week's plan as (saved recipes, titles that aren't saved recipes),
+    each title once. Typed-in plans like "Takeout" land in the second list."""
+    recipes, unknown, seen = [], [], set()
+    for item in items:
+        title = item["recipe_title"].strip()
+        if title.lower() in seen:
+            continue
+        seen.add(title.lower())
+        recipe = get_recipe_by_title(title)
+        if recipe is None:
+            unknown.append(title)
+        else:
+            recipes.append(recipe)
+    return recipes, unknown
+
+
+async def shop_meal_plan(interaction: discord.Interaction) -> None:
+    """The #this-week "Shop for this week's food" button: every saved recipe
+    on this week's plan, combined into one shopping list - the same flow as
+    /shopping_list with several recipes (in-stock items start unchecked)."""
+    week_start = get_week_start(datetime.now(HOUSEHOLD_TZ).date())
+    recipes, unknown = plan_recipes(get_meal_plan_items(week_start))
+    if not recipes:
+        await interaction.response.send_message(
+            "🛒 Nothing on this week's food plan is a saved recipe yet. Add some with `/meal_plan`.",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        lists = await get_grocery_lists()
+    except Exception as error:
+        await interaction.followup.send(f"❌ I couldn't connect to OurGroceries: {error}", ephemeral=True)
+        return
+    if not lists:
+        await interaction.followup.send("❌ No OurGroceries lists found on that account.", ephemeral=True)
+        return
+
+    ingredients = combine_recipe_ingredients(recipes)
+    lines = [f"🛒 This week's food: {len(recipes)} recipe(s), {len(ingredients)} ingredient(s)."]
+    lines += [f"• {recipe['title']}" for recipe in recipes]
+    if unknown:
+        lines.append(f"_(Skipped, not saved recipes: {', '.join(unknown)})_")
+    lines.append("Which list should this go on?")
+    await interaction.followup.send(
+        "\n".join(lines),
+        view=GroceryListView(
+            build_combined_recipe_title(recipes, limit=COMBINE_TITLE_DISPLAY_LIMIT), ingredients, lists
+        ),
+        ephemeral=True,
+    )
 
 
 class MealPlan(commands.Cog):

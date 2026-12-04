@@ -24,8 +24,15 @@ same one edited in place. It shows:
 - Chore status — anything overdue, and anything coming due within the next few days.
 - **💭 Haven't Had This In A While** — one ⭐ Favorite or 🔁 Make Again recipe
   last made 2+ months ago and not already on this week's food plan, linked to its
-  thread. It's picked fresh each Monday and stays the same all week; with no such
-  recipe, the line doesn't appear.
+  thread. It's picked fresh each Monday (in-season recipes are likelier) and stays
+  the same all week; with no such recipe, the line doesn't appear.
+- **🎂 Birthdays** — at the very top, only in weeks that have one: any event with
+  "birthday", "bday" or "b-day" in its name, on any calendar. They're left out of
+  the day list so they don't show twice. Rosie also posts in `#nudges` a week ahead
+  and on the day (9am, with a 5pm retry in case she was down), each only once.
+- A **🛒 Shop for this week's food** button, whenever the food plan has something on
+  it: every saved recipe on the plan, combined into one shopping list. The button
+  keeps working across restarts.
 
 Run **`/refresh_this_week`** any time to rebuild it immediately instead of waiting
 for the next morning — handy right after setup, or after adding/removing a calendar.

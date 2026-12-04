@@ -2,12 +2,14 @@
 couple of months, shown on #this-week.
 
 Pure. The pick is seeded by the week, so the daily #this-week rebuild shows
-the same recipe all week and a new one the next.
+the same recipe all week and a new one the next. In-season recipes (soups in
+winter, grilling in summer: services/seasons.py) are likelier picks.
 """
 
 import random
 from datetime import date, tzinfo
 
+from services.seasons import seasonal_sample
 from services.wrapped import to_local
 
 RESURFACE_AFTER_DAYS = 60
@@ -54,7 +56,7 @@ def pick_resurface(
     if not candidates:
         return None
     candidates.sort(key=lambda candidate: candidate["discord_thread_id"])  # stable order before the seeded pick
-    return random.Random(monday.toordinal()).choice(candidates)
+    return seasonal_sample(candidates, 1, monday, random.Random(monday.toordinal()))[0]
 
 
 def format_resurface(pick: dict) -> str:

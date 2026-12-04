@@ -14,8 +14,9 @@ commands/
     chore_commands.py        /done, /undo_done, /chore_stats, weekly digest, the nudge scheduler
     schedule_commands.py     The #this-week refresh loop, /task and /week, ✅ completion,
                               the missed-✅ catch-up sweep, /open_tasks
-    meal_plan_commands.py    /meal_plan and /meal_plan_clear (this week's food list)
-    dinner_vote_commands.py  /dinner_vote and its vote / Lock it in buttons
+    meal_plan_commands.py    /meal_plan and /meal_plan_clear (this week's food list), and the
+                              #this-week "Shop for this week's food" flow
+    dinner_vote_commands.py  /dinner_vote and its restart-proof vote / Lock it in buttons
     wrapped_commands.py      /wrapped and the New Year's Eve Wrapped post
     wishlist_commands.py     /wishlist and ✅-to-mark-bought
     pantry_commands.py       Pantry: /pantry, /put_away, /import_order, /what_can_i_make,
@@ -46,6 +47,8 @@ services/
     wrapped.py               Pure year-in-review stats and the Wrapped embed
     resurface.py             Picks #this-week's "Haven't Had This In A While" recipe
     dinner_vote.py           Pure vote counting and message text for /dinner_vote
+    seasons.py               Seasonal keyword weighting for random recipe picks
+    birthdays.py             Birthday events: the #this-week 🎂 line and #nudges reminders
     google_calendar.py       Google Calendar service-account integration
     schedule.py              Pure event date-math/dedup/free-slot-finding/formatting logic
     this_week_embed.py       Builds the #this-week embed layout

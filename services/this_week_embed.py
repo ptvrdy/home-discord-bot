@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta
 import discord
 
 from config.waste_schedule import WASTE_SCHEDULE
+from services.birthdays import is_birthday, this_week_line
 from services.chores import chores_due_soon, is_overdue
 from services.schedule import format_event_sources, format_time, is_office_day, office_event_name
 
@@ -128,6 +129,8 @@ def build_this_week_embed(
     sunday = monday + timedelta(days=6)
     embed = discord.Embed(
         title=f"🗓️ This Week ({monday.strftime('%b %d')} – {sunday.strftime('%b %d')})",
+        # Birthdays go up top (and only in weeks that have one), not in the day list.
+        description=this_week_line(events, monday, now.date()),
         color=SCHEDULE_COLOR,
     )
 
@@ -142,6 +145,8 @@ def build_this_week_embed(
     for event in events:
         if event["name"].strip().lower() in office_event_names:
             continue  # shown via the office/home status line instead
+        if is_birthday(event):
+            continue  # shown in the 🎂 line at the top instead
         day = _event_day(event)
         if day in events_by_day:
             events_by_day[day].append(event)

@@ -64,11 +64,21 @@ from `#general` or anywhere else.
 |---|---|
 | `/meal_plan <meal> <recipe>` | Add a recipe to this week's Breakfast/Lunch/Dinner list — deliberately *not* tied to a specific day, since dinner plans shift (takeout, forgot to defrost, ran out of an ingredient). Autocomplete suggests your saved recipes, but you can type anything. Shows up in the "🍽️ This Week's Food" section of #this-week, and auto-clears every Monday. |
 | `/meal_plan_clear` | Clear this week's food list and start over. |
-| `/dinner_vote [tag]` | Can't decide? Rosie posts 3 random recipes (optionally with one tag) with numbered buttons. Everyone taps one, and tapping another changes your vote. **🍽️ Lock it in** adds the winner to this week's dinners (a tie is broken at random) and refreshes #this-week. Votes last a day, but a Rosie restart ends a vote in progress; just run it again. |
+| `/dinner_vote [tag]` | Can't decide? Rosie posts 3 random recipes (optionally with one tag) with numbered buttons. Everyone taps one, and tapping another changes your vote. **🍽️ Lock it in** adds the winner to this week's dinners (a tie is broken at random) and refreshes #this-week. Votes are saved, so they keep working through a Rosie restart and stay open until someone locks one in. |
 
-#this-week also gets a **💭 Haven't Had This In A While** line each week: a ⭐ Favorite or
-🔁 Make Again recipe last made 2+ months ago (and not already on this week's plan). It
-stays the same all week and changes on Monday.
+#this-week also gets:
+- A **🛒 Shop for this week's food** button whenever something's planned: it combines every
+  saved recipe on this week's plan into one shopping list, like `/shopping_list` with several
+  recipes (in-stock items start unchecked). Anything typed in that isn't a saved recipe, like
+  "Takeout", is skipped and listed.
+- A **💭 Haven't Had This In A While** line each week: a ⭐ Favorite or 🔁 Make Again recipe
+  last made 2+ months ago (and not already on this week's plan). It stays the same all week
+  and changes on Monday.
+
+`/suggest_recipe`, `/dinner_vote` and that line all lean seasonal: a recipe whose name fits
+the time of year (soups, stews and chili in winter; grilling, salads and corn in summer) is
+three times as likely to come up. Nothing is ruled out. The keyword lists are in
+[`services/seasons.py`](../services/seasons.py).
 
 ## 🥫 Pantry
 
@@ -101,6 +111,11 @@ merge them, so stock isn't split across two products.
 | `/task <request>` | Schedule a quick one-off task. `/task call vet` finds a free slot anywhere this week; `/task call vet thursday` finds a free slot that day; `/task call vet thursday at 5pm` skips the proposal and adds it straight to the calendar, still checking for a conflict first (nothing gets added if that slot's already taken). Also understands `today` and `next <day>` (e.g. `call vet next monday at 5pm` means the *following* Monday, not today even if today is Monday). A day that's already passed this week automatically rolls to its upcoming occurrence — it never books into the past. Proposals show Confirm / Pick Different Time buttons — only the person who ran the command can respond. |
 | `/week` | Schedule up to 5 one-off tasks this week in one go — 5 separate text fields, each with autocomplete suggesting your real chore names as you type (you can still type anything). Proposes a free slot for each, each with its own Confirm / Pick Different Time buttons. |
 | `/refresh_this_week` | Manually rebuild the single #this-week schedule embed (events across every configured calendar, deduplicated, chore status, this week's food plan) instead of waiting for the daily 6am refresh. |
+
+**Birthdays:** any calendar event with "birthday", "bday" or "b-day" in its name shows in a
+🎂 line at the top of #this-week (only in weeks that have one) instead of in that day's list.
+#nudges gets a heads-up a week ahead ("🎁 Mom's Birthday is a week from today. Time for a card
+or a gift?") and a 🎂 message on the day, each sent once.
 | `/open_tasks` | Lists every `/task`/`/week` task that was never marked done (privately, to you), most overdue first, each name linking to its original message so you can jump there and ✅ it. Shows when each was due and who booked it, and flags a deleted calendar event. A task whose Discord message was deleted can never be checked off, so it's dropped from the database (and the reply says which). The same happens live: deleting an unfinished task's message forgets the task, while completed tasks are kept for the weekly digest. |
 | **Edit Task Time** (right-click a confirmation message → Apps) | Change an already-booked task's time, day, and/or duration in place, instead of undoing and rebooking it. |
 

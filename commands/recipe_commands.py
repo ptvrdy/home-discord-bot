@@ -54,6 +54,7 @@ from services.journal import JOURNAL_TITLE, build_journal_embed
 from services.recipe_tags import generate_recipe_tags
 from services.recipe_sources import looks_like_url
 from services.scraper import get_source_name, scrape_recipe
+from services.seasons import SEASONAL_POOL, seasonal_sample
 from services.time_parser import parse_minutes
 from services.timezone import household_timezone
 
@@ -1189,7 +1190,8 @@ class Recipe(commands.Cog):
         count: app_commands.Range[int, 1, 5] = 1,
         tag: app_commands.Choice[str] | None = None,
     ):
-        recipes = get_random_recipes(count, tag.value if tag else None)
+        pool = get_random_recipes(SEASONAL_POOL, tag.value if tag else None)
+        recipes = seasonal_sample(pool, count, datetime.now(household_timezone()).date())
 
         if not recipes:
             message = (

@@ -90,7 +90,12 @@ How importing, tagging, reviewing and shopping from recipes works. For a quick o
   was down that night, it posts the next time she's up during the first week of
   January, once per year. **`/wrapped [year]`** shows a private peek any time.
 - **`/dinner_vote [tag]`** — three random recipes with numbered vote buttons; **Lock
-  it in** puts the winner on this week's dinners. See [commands](commands.md).
+  it in** puts the winner on this week's dinners. Votes are saved, so they survive a
+  restart. See [commands](commands.md).
+- **Seasonal picks** — `/suggest_recipe`, `/dinner_vote` and #this-week's "Haven't Had
+  This In A While" make a recipe three times as likely when its name fits the season
+  (soups and stews in winter, grilling and salads in summer). Edit the keyword lists in
+  [`services/seasons.py`](../services/seasons.py).
 - **`/suggest_recipe [count] [tag]`** — suggests a random recipe, optionally filtered to
   one of the configured tags, with a jump link to its thread. With a count of 2-5
   it picks that many and runs the combined-shopping-list flow (as
