@@ -7,7 +7,7 @@ manual step: share their calendar with that identity's email address, the
 same way you'd share a calendar with another person. The bot then reads and
 writes using that one set of credentials for as long as access is granted.
 
-Setup (see README's Google Calendar section for the full walkthrough):
+Setup (see docs/setup.md's Google Calendar section for the full walkthrough):
 1. Create a Google Cloud project and enable the Calendar API.
 2. Create a service account, download its JSON key.
 3. Share each calendar with the service account's email, with

@@ -129,7 +129,8 @@ real @-mention that pings them; otherwise it just prints their name.
 
 ---
 
-For implementation details, see the main [README](../README.md) and
+For how each area works in more depth, see the guides listed in the main
+[README](../README.md#documentation), and
 [`services/grocery_list.py`](../services/grocery_list.py) /
 [`docs/ourgroceries-api-notes.md`](ourgroceries-api-notes.md) for the OurGroceries
 integration specifically.
