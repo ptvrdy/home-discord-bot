@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 import discord
@@ -22,6 +23,24 @@ MEAL_CHOICES = [
     app_commands.Choice(name="🥪 Lunch", value="lunch"),
     app_commands.Choice(name="🍽️ Dinner", value="dinner"),
 ]
+
+logger = logging.getLogger(__name__)
+
+
+async def reply_or_log(interaction: discord.Interaction, text: str) -> None:
+    """Send the confirmation, but don't let a missed reply stop the command.
+    Discord drops a slash command that isn't answered within 3 seconds
+    (error 10062, "Unknown interaction") - usually a network delay. By then
+    the change is already saved, so log it and carry on to the #this-week
+    refresh instead of failing with the change invisible until 6am."""
+    try:
+        await interaction.response.send_message(text)
+    except discord.NotFound:
+        logger.warning(
+            "Couldn't reply to /%s in time (Discord gave up after 3 seconds); "
+            "the change was saved and #this-week is still being refreshed",
+            interaction.command.name if interaction.command else "?",
+        )
 
 
 def plan_recipes(items: list[dict]) -> tuple[list[dict], list[str]]:
@@ -104,7 +123,7 @@ class MealPlan(commands.Cog):
 
         add_meal_plan_item(week_start, meal.value, recipe, interaction.user.display_name, now)
 
-        await interaction.response.send_message(f"✅ Added **{recipe}** to this week's {meal.name}.")
+        await reply_or_log(interaction, f"✅ Added **{recipe}** to this week's {meal.name}.")
         await refresh_this_week(self.bot)
 
     @app_commands.command(
@@ -118,9 +137,9 @@ class MealPlan(commands.Cog):
         removed = clear_meal_plan(week_start)
 
         if removed:
-            await interaction.response.send_message(f"🧹 Cleared {removed} item(s) from this week's food plan.")
+            await reply_or_log(interaction, f"🧹 Cleared {removed} item(s) from this week's food plan.")
         else:
-            await interaction.response.send_message("🧹 Nothing to clear — this week's food plan is already empty.")
+            await reply_or_log(interaction, "🧹 Nothing to clear — this week's food plan is already empty.")
         await refresh_this_week(self.bot)
 
 

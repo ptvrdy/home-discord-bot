@@ -274,11 +274,18 @@ class UndoTaskButton(discord.ui.Button):
         self.task_name = task_name
         self.event_id = event_id
         self.calendar_id = calendar_id
+        self.undo_started = False
 
     async def callback(self, interaction: discord.Interaction):
+        # Claimed before any await: a double-click would otherwise try to
+        # delete the event twice and overwrite "Removed" with an error.
+        if self.undo_started:
+            await interaction.response.defer()
+            return
+        self.undo_started = True
         await interaction.response.defer()
         try:
-            delete_event(self.event_id, calendar_id=self.calendar_id)
+            await asyncio.to_thread(delete_event, self.event_id, calendar_id=self.calendar_id)
         except Exception as error:
             await interaction.edit_original_response(
                 content=f"❌ I couldn't remove that from the calendar: {error}", view=None
@@ -335,7 +342,7 @@ async def _book_event(
     calendar exact-time), so undo works the same way everywhere."""
     calendar_id = default_write_calendar_id()
     try:
-        created = create_event(task_name, start, end, calendar_id=calendar_id)
+        created = await asyncio.to_thread(create_event, task_name, start, end, calendar_id=calendar_id)
     except Exception as error:
         await interaction.edit_original_response(
             content=f"❌ I couldn't add that to the calendar: {error}", view=None
@@ -539,7 +546,11 @@ class EditTaskModal(discord.ui.Modal, title="Edit Task Time"):
             return
 
         try:
-            raw_event = get_event(self.task["event_id"], calendar_id=self.task["calendar_id"])
+            # In a thread: a Google call here would otherwise freeze Rosie (every
+            # other command and button) for as long as Google takes to answer.
+            raw_event = await asyncio.to_thread(
+                get_event, self.task["event_id"], calendar_id=self.task["calendar_id"]
+            )
         except Exception as error:
             await interaction.followup.send(f"❌ I couldn't look up that event: {error}", ephemeral=True)
             return
@@ -576,7 +587,9 @@ class EditTaskModal(discord.ui.Modal, title="Edit Task Time"):
             return
 
         try:
-            update_event(self.task["event_id"], new_start, new_end, calendar_id=self.task["calendar_id"])
+            await asyncio.to_thread(
+                update_event, self.task["event_id"], new_start, new_end, calendar_id=self.task["calendar_id"]
+            )
         except Exception as error:
             await interaction.followup.send(f"❌ I couldn't update the calendar: {error}", ephemeral=True)
             return
@@ -968,7 +981,7 @@ class Schedule(commands.Cog):
 
             try:
                 calendar_id = default_write_calendar_id()
-                created = create_event(parsed["name"], start, end, calendar_id=calendar_id)
+                created = await asyncio.to_thread(create_event, parsed["name"], start, end, calendar_id=calendar_id)
             except Exception as error:
                 await interaction.followup.send(f"❌ I couldn't add that to the calendar: {error}")
                 return
