@@ -41,3 +41,23 @@ corrupts the current state.
 - The default chore list and thresholds live in
   [`config/chores.py`](../config/chores.py); editing that file only affects new
   installs, since existing chores already have their own history in SQLite.
+
+## Vacation mode 🏖️
+
+`/vacation leave: 12/18 back: 12/27` pauses the household while everyone's away.
+Running `/vacation` on its own shows the plan.
+
+- **Chore days stop counting** from the day you leave up to the day you're back.
+  History isn't edited, so dates can be entered or changed afterwards.
+- **Some chores keep counting** (filters and the full litter box clean to start
+  with). Pick them from the menu under the `/vacation` reply.
+- Chore nudges (except those), shopping and expiry nudges, and the food sections
+  of #this-week are off. Birthdays, calendar events and recall alerts carry on,
+  and a week away doesn't break a streak.
+- The day before, Rosie lists chores and food that will come due while you're
+  gone; when you're back she lists what's due.
+- **Flights on the calendar** ("Flight to Houston (WN 2567)") make her ask in
+  #nudges whether you're both going.
+- `cancel: True` ends a trip early or drops a planned one.
+- `photo:` sets the picture she wears while you're away. Her usual one is saved
+  first and put back afterwards.

@@ -8,11 +8,12 @@ from discord.ext import commands, tasks
 
 from services.chore_stats_embed import build_chore_stats_embed
 from services.chore_streaks import digest_highlights
+from services.vacation import is_away
 from services.chores import (
     chore_stats,
     chores_needing_nudge,
     count_completions_by_person,
-    days_since,
+    chore_days,
     fairness_callout,
     filter_person_completions,
     format_nudge_message,
@@ -26,6 +27,7 @@ from services.database import (
     get_chore_completions_by_person,
     get_chore_log_entries,
     get_chore_names,
+    get_vacations,
     get_completed_tasks_between,
     get_state,
     mark_chore_done,
@@ -79,7 +81,10 @@ async def post_weekly_digest(bot: commands.Bot) -> None:
     tasks = get_completed_tasks_between(range_start, range_end)
     chores = get_all_chores()
     try:
-        highlights = digest_highlights(get_chore_history(), last_week_start, HOUSEHOLD_TZ)
+        keeps_counting = {chore["name"] for chore in chores if chore["keeps_counting_away"]}
+        highlights = digest_highlights(
+            get_chore_history(), last_week_start, HOUSEHOLD_TZ, get_vacations(), keeps_counting
+        )
     except Exception:  # a nice-to-have; never let it stop the digest
         logger.exception("Couldn't work out chore streaks for the digest")
         highlights = []
@@ -131,6 +136,9 @@ class Chores(commands.Cog):
 
         now = datetime.now(HOUSEHOLD_TZ)
         chores = get_all_chores()
+        if is_away(now.date(), get_vacations()):
+            # Only what matters with nobody home (the sitter's litter box).
+            chores = [chore for chore in chores if chore["keeps_counting_away"]]
         personal_name = os.getenv("PERSONAL_NAME")
         partner_name = os.getenv("PARTNER_NAME")
         personal_discord_id = os.getenv("PERSONAL_DISCORD_ID")
@@ -282,7 +290,7 @@ class Chores(commands.Cog):
             )
             return
 
-        days = days_since(chore["last_done_at"], now)
+        days = chore_days(chore, now)
         if days is None:
             history = "never been logged as done"
         else:

@@ -31,6 +31,7 @@ class HouseBot(commands.Bot):
         await self.load_extension("commands.setup_check_commands")
         await self.load_extension("commands.wrapped_commands")
         await self.load_extension("commands.dinner_vote_commands")
+        await self.load_extension("commands.vacation_commands")
         await self.tree.sync()
 
 bot = HouseBot(

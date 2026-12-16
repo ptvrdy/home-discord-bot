@@ -4,6 +4,8 @@ strings out, so it's easy to unit test without a database or a bot."""
 import random
 from datetime import datetime
 
+from services.vacation import away_days_between
+
 
 # Attribution used for a chore_log entry that seeds a chore's history (e.g.
 # anchoring a new chore's due date to a specific future day) rather than
@@ -56,17 +58,26 @@ def _parse(timestamp: str | None) -> datetime | None:
     return datetime.fromisoformat(timestamp) if timestamp else None
 
 
-def days_since(last_done_at: str | None, now: datetime) -> int | None:
-    """Whole days since a chore was last done, or None if it's never been logged."""
+def days_since(last_done_at: str | None, now: datetime, away: list | tuple = ()) -> int | None:
+    """Whole days since a chore was last done, or None if it's never been logged.
+    Vacation days in `away` - [(leave, back)] - don't count."""
     parsed = _parse(last_done_at)
     if parsed is None:
         return None
-    return (now - parsed).days
+    days = (now - parsed).days
+    if away:
+        days = max(0, days - away_days_between(parsed.date(), now.date(), away))
+    return days
+
+
+def chore_days(chore: dict, now: datetime) -> int | None:
+    """days_since for a chore, leaving out the vacations that apply to it."""
+    return days_since(chore["last_done_at"], now, chore.get("away", ()))
 
 
 def is_overdue(chore: dict, now: datetime) -> bool:
     """A chore with no done history is always overdue - it's never been done."""
-    days = days_since(chore["last_done_at"], now)
+    days = chore_days(chore, now)
     return days is None or days >= chore["threshold_days"]
 
 
@@ -79,7 +90,7 @@ def chores_due_soon(chores: list[dict], now: datetime, lookahead_days: int = 3) 
     for chore in chores:
         if is_overdue(chore, now):
             continue
-        days = days_since(chore["last_done_at"], now)
+        days = chore_days(chore, now)
         if days is None:
             continue
         if chore["threshold_days"] - days <= lookahead_days:
@@ -111,7 +122,7 @@ def chore_stats(chores: list[dict], now: datetime) -> dict:
     never_done = [chore for chore in chores if chore["last_done_at"] is None]
 
     overdue_with_days_late = [
-        (chore, days_since(chore["last_done_at"], now) - chore["threshold_days"])
+        (chore, chore_days(chore, now) - chore["threshold_days"])
         for chore in overdue
         if chore["last_done_at"] is not None
     ]
@@ -141,7 +152,7 @@ def _overdue_weight(chore: dict, now: datetime) -> int:
     random_overdue_chore. Never-done chores use their own threshold as a
     reasonable baseline weight, since there's no way to know how overdue
     they truly are."""
-    days = days_since(chore["last_done_at"], now)
+    days = chore_days(chore, now)
     if days is None:
         return 1 + chore["threshold_days"]
     return 1 + max(0, days - chore["threshold_days"])
@@ -203,7 +214,7 @@ def format_nudge_message(chore: dict, now: datetime, next_person: str | None = N
     given (from fairness_callout() against the chore's full history), append
     a pointed callout so the reminder doesn't default to whoever's turn it
     "feels" like based only on the last completion."""
-    days = days_since(chore["last_done_at"], now)
+    days = chore_days(chore, now)
     if days is None:
         history = "it's never been logged as done"
         who = None

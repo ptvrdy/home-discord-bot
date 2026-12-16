@@ -125,12 +125,17 @@ def build_this_week_embed(
     use_soon: str | None = None,
     cook_this_week: str | None = None,
     resurface: str | None = None,
+    vacation_back: date | None = None,
 ) -> discord.Embed:
     sunday = monday + timedelta(days=6)
+    # Birthdays go up top (and only in weeks that have one), not in the day list.
+    header = [this_week_line(events, monday, now.date())]
+    if vacation_back:  # set only while the household is away
+        header.insert(0, f"🏖️ **On vacation** until {vacation_back.strftime('%A, %b %d')}")
+        chores = [chore for chore in chores if chore.get("keeps_counting_away")]
     embed = discord.Embed(
         title=f"🗓️ This Week ({monday.strftime('%b %d')} – {sunday.strftime('%b %d')})",
-        # Birthdays go up top (and only in weeks that have one), not in the day list.
-        description=this_week_line(events, monday, now.date()),
+        description="\n".join(line for line in header if line) or None,
         color=SCHEDULE_COLOR,
     )
 
@@ -183,11 +188,14 @@ def build_this_week_embed(
 
     embed.add_field(name=BLANK_FIELD_NAME, value=DAYS_DIVIDER, inline=False)
 
-    embed.add_field(
-        name="🍽️ This Week's Food",
-        value=_truncate(_meal_plan_field_value(meal_plan_items or []), FOOD_FIELD_LIMIT),
-        inline=False,
-    )
+    if vacation_back:  # no cooking to plan, nothing to use up from here
+        use_soon = cook_this_week = resurface = None
+    else:
+        embed.add_field(
+            name="🍽️ This Week's Food",
+            value=_truncate(_meal_plan_field_value(meal_plan_items or []), FOOD_FIELD_LIMIT),
+            inline=False,
+        )
 
     # Pre-formatted by services/pantry_embed.py - only meat (and produce, if
     # enabled) has a shelf life in the pantry, so this stays short.

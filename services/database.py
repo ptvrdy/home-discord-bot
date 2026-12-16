@@ -158,6 +158,13 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS vacations (
+                id INTEGER PRIMARY KEY,
+                start_date TEXT NOT NULL,
+                end_date TEXT NOT NULL,
+                created_by TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS tj_products (
                 sku TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -198,6 +205,7 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
         _ensure_column(connection, "recipes", "journal_message_id", "INTEGER")
         _ensure_column(connection, "cooking_log", "rating", "INTEGER")
         _ensure_column(connection, "cooking_log", "author_name", "TEXT")
+        _ensure_column(connection, "chores", "keeps_counting_away", "INTEGER NOT NULL DEFAULT 0")
         connection.executemany(
             "INSERT OR IGNORE INTO chores (name, threshold_days) VALUES (?, ?)",
             DEFAULT_CHORES,
@@ -728,12 +736,68 @@ def get_cooking_stats(
 
 
 def get_all_chores(database_path: Path = DATABASE_PATH) -> list[dict]:
-    """Return every chore, alphabetically, with its threshold and last-done history."""
+    """Return every chore, alphabetically, with its threshold and last-done history.
+    "away" is the vacations that don't count toward its days since done."""
     initialize_database(database_path)
+    periods = get_vacations(database_path)
     with _database_connection(database_path) as connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute("SELECT * FROM chores ORDER BY name").fetchall()
-        return [dict(row) for row in rows]
+        return [{**dict(row), "away": [] if row["keeps_counting_away"] else periods} for row in rows]
+
+
+def get_vacations(database_path: Path = DATABASE_PATH) -> list[tuple[date, date]]:
+    """Every vacation, past and planned, as (leave date, back date). Past ones
+    are kept: they still explain why a chore's count is lower."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        rows = connection.execute("SELECT start_date, end_date FROM vacations ORDER BY start_date").fetchall()
+        return [(date.fromisoformat(start), date.fromisoformat(end)) for start, end in rows]
+
+
+def save_vacation(start: date, end: date, created_by: str, database_path: Path = DATABASE_PATH) -> None:
+    """Add a vacation, replacing any it overlaps - so entering new dates for a
+    trip changes it rather than adding a second one."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.execute(
+            "DELETE FROM vacations WHERE start_date <= ? AND end_date >= ?", (end.isoformat(), start.isoformat())
+        )
+        connection.execute(
+            "INSERT INTO vacations (start_date, end_date, created_by) VALUES (?, ?, ?)",
+            (start.isoformat(), end.isoformat(), created_by),
+        )
+
+
+def cancel_vacation(today: date, database_path: Path = DATABASE_PATH) -> str | None:
+    """Cancel the current or next vacation. One already under way ends today
+    ("ended" - the days already away still count as away); one that hasn't
+    started is removed ("removed"). None if there's nothing to cancel."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        row = connection.execute(
+            "SELECT id, start_date FROM vacations WHERE end_date > ? ORDER BY start_date LIMIT 1",
+            (today.isoformat(),),
+        ).fetchone()
+        if row is None:
+            return None
+        if date.fromisoformat(row[1]) < today:
+            connection.execute("UPDATE vacations SET end_date = ? WHERE id = ?", (today.isoformat(), row[0]))
+            return "ended"
+        connection.execute("DELETE FROM vacations WHERE id = ?", (row[0],))
+        return "removed"
+
+
+def set_keeps_counting(
+    choices: dict[str, bool], database_path: Path = DATABASE_PATH
+) -> None:
+    """{chore name: whether its days keep counting during a vacation}."""
+    initialize_database(database_path)
+    with _database_connection(database_path) as connection:
+        connection.executemany(
+            "UPDATE chores SET keeps_counting_away = ? WHERE name = ?",
+            [(int(keeps), name) for name, keeps in choices.items()],
+        )
 
 
 def get_chore_names(database_path: Path = DATABASE_PATH) -> list[str]:

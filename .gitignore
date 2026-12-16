@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 data/*.db
 data/backups/
+data/avatar_*
 .vscode/
 google-service-account.json
 update-bot-instructions.txt

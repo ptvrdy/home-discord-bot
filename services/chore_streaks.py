@@ -9,6 +9,7 @@ chore would break its streak every week by design.
 
 from datetime import date, timedelta, tzinfo
 
+from services.vacation import mostly_away_week
 from services.wrapped import SYSTEM_AUTHORS, to_local
 
 MIN_STREAK_WEEKS = 3
@@ -21,10 +22,14 @@ def _real(history: list[dict]) -> list[dict]:
     return [row for row in history if row["done_by"] not in SYSTEM_AUTHORS]
 
 
-def weekly_streaks(history: list[dict], week_start: date, tz: tzinfo) -> list[tuple[str, int]]:
+def weekly_streaks(
+    history: list[dict], week_start: date, tz: tzinfo, away: list | tuple = (), keeps_counting: set | tuple = ()
+) -> list[tuple[str, int]]:
     """[(chore name, weeks in a row)] for every weekly-or-more-often chore on a
     streak of MIN_STREAK_WEEKS or more that includes the week starting
-    week_start. Longest first."""
+    week_start. Longest first. A vacation week with nothing logged neither
+    breaks a streak nor adds to it (except for chores in keeps_counting).
+    """
     weeks_done: dict[str, set[int]] = {}
     for row in _real(history):
         if row["threshold_days"] > STREAK_MAX_THRESHOLD_DAYS:
@@ -37,9 +42,14 @@ def weekly_streaks(history: list[dict], week_start: date, tz: tzinfo) -> list[tu
 
     streaks = []
     for name, weeks in weeks_done.items():
-        length = 0
-        while length in weeks:
-            length += 1
+        length = back = 0
+        skippable = away if name not in keeps_counting else ()
+        while True:
+            if back in weeks:
+                length += 1
+            elif not mostly_away_week(week_start - timedelta(weeks=back), skippable):
+                break
+            back += 1
         if length >= MIN_STREAK_WEEKS:
             streaks.append((name, length))
     return sorted(streaks, key=lambda item: (-item[1], item[0].lower()))
@@ -73,9 +83,11 @@ def milestones_reached(history: list[dict], week_start: date, tz: tzinfo) -> lis
     return lines
 
 
-def digest_highlights(history: list[dict], week_start: date, tz: tzinfo) -> list[str]:
+def digest_highlights(
+    history: list[dict], week_start: date, tz: tzinfo, away: list | tuple = (), keeps_counting: set | tuple = ()
+) -> list[str]:
     """Lines for the digest's streaks-and-milestones field (empty when there's
     nothing to celebrate)."""
     lines = milestones_reached(history, week_start, tz)
-    lines += [f"🔥 **{name}**: {weeks} weeks in a row" for name, weeks in weekly_streaks(history, week_start, tz)]
+    lines += [f"🔥 **{name}**: {weeks} weeks in a row" for name, weeks in weekly_streaks(history, week_start, tz, away, keeps_counting)]
     return lines

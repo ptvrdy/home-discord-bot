@@ -244,6 +244,7 @@ HELP_SECTIONS = [
             ("/week", "Schedule up to 5 one-off tasks this week — autocomplete suggests your chores, but you can type anything. Proposes a free slot for each."),
             ("/refresh_this_week", "Manually rebuild the #this-week schedule embed instead of waiting for the daily refresh."),
             ("/open_tasks", "List every task never marked done, with a link to its message."),
+            ("/vacation", "Pause chores and cooking while you're away (leave + back dates). cancel: to come home early, photo: to set Rosie's vacation picture."),
         ],
     ),
     (

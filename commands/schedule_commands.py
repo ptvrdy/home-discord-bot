@@ -19,6 +19,7 @@ from services.database import (
     get_meal_plan_items,
     get_open_booked_tasks,
     get_state,
+    get_vacations,
     mark_task_completed,
     record_booked_task,
     set_state,
@@ -63,6 +64,7 @@ from services.open_tasks import (
 from services.task_sweep import recent_open_tasks
 from services.resurface import format_resurface, pick_resurface
 from services.this_week_embed import build_this_week_embed
+from services.vacation import is_away
 
 
 THIS_WEEK_MESSAGE_STATE_KEY = "this_week_message_id"
@@ -192,10 +194,11 @@ async def refresh_this_week(bot: commands.Bot) -> None:
         use_soon=pantry.use_soon,
         cook_this_week=pantry.cook,
         resurface=resurface,
+        vacation_back=next((back for leave, back in get_vacations() if leave <= now.date() < back), None),
     )
 
     # The shopping button only shows when there's something planned to shop for.
-    view = ThisWeekView() if meal_plan_items else None
+    view = ThisWeekView() if meal_plan_items and not is_away(now.date(), get_vacations()) else None
 
     message_id = get_state(THIS_WEEK_MESSAGE_STATE_KEY)
     if message_id:

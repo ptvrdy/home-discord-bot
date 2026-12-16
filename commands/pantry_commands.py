@@ -26,6 +26,7 @@ from services.database import (
     forget_og_imported,
     get_all_recipes,
     get_imported_og_keys,
+    get_vacations,
     get_new_tj_products,
     get_pantry_products,
     get_state,
@@ -105,6 +106,7 @@ from services.pantry_status import (
 )
 from services.recalls import fetch_recent_recalls, format_recall_alert, match_recalls
 from services.tj_catalog import barcodes_for_sku, fetch_catalog, store_code
+from services.vacation import is_away
 
 logger = logging.getLogger(__name__)
 
@@ -1272,7 +1274,7 @@ class Pantry(commands.Cog):
         """Once a day: if new things were crossed off, nudge to put them
         away. One OurGroceries read per list - nowhere near their limits."""
         channel = self._nudges_channel()
-        if channel is None or not grocy_configured():
+        if channel is None or not grocy_configured() or is_away(datetime.now(HOUSEHOLD_TZ).date(), get_vacations()):
             return
         try:
             pending, _ = await self._pending_put_away()
@@ -1460,7 +1462,7 @@ class Pantry(commands.Cog):
     @tasks.loop(time=EXPIRY_CHECK_TIME)
     async def expiry_check_task(self):
         channel = self._nudges_channel()
-        if channel is None or not grocy_configured():
+        if channel is None or not grocy_configured() or is_away(datetime.now(HOUSEHOLD_TZ).date(), get_vacations()):
             return
         try:
             async with Grocy() as grocy:
